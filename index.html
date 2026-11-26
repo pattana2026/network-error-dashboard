@@ -5998,7 +5998,7 @@ function sendContractSiteEmail(siteId){
   // REVIEW V14: ยังใช้ mailto ชั่วคราว จึงบันทึกได้เพียง "เตรียมแจ้ง" เท่านั้น
   // เมื่อเชื่อม Outlook/Graph ผ่าน Local Client สำเร็จ ให้เปลี่ยนสถานะเป็น notified เฉพาะหลัง API ตอบว่าส่งสำเร็จ
   const to=recipients.join(';');
-  window.location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  window.open(`https://mail.flowco.co.th/?view=compose&to=${encodeURIComponent(to)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,'_blank','noopener,noreferrer');
 }
 
 function sendContractEmail(){
@@ -6064,8 +6064,8 @@ function sendContractEmail(){
   renderContractPage();
 
   // Open mail client (mailto)
-  const mailto = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  window.location.href = mailto;
+  const zimbraUrl = `https://mail.flowco.co.th/?view=compose&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  window.open(zimbraUrl,'_blank','noopener,noreferrer');
 }
 
 
