@@ -2815,7 +2815,7 @@ body > header > .header-right .utility-nav-row{display:flex!important;align-item
       <div class="audit-tools">
         <input id="auditSearch" placeholder="🔍 ค้นหา User / UID / Site ID / Remark..." oninput="renderRemarkAuditReport()">
         <select id="auditUserFilter" onchange="renderRemarkAuditReport()"><option value="">ผู้ใช้ทั้งหมด</option></select>
-        <select id="auditSourceFilter" onchange="renderRemarkAuditReport()"><option value="">ทุกแหล่ง</option><option value="AMS_DIRECT">จาก AMS</option><option value="DASHBOARD">จาก Dashboard</option></select>
+        <select id="auditSourceFilter" onchange="renderRemarkAuditReport()"><option value="">ทุกแหล่ง</option><option value="AMS_DIRECT">จาก AMS</option><option value="DASHBOARD">จาก Dashboard</option><option value="RECOVERY">Recovery</option></select>
         <button class="act-btn blue" onclick="loadRemarkAuditReport(true)">🔄 Refresh</button>
         <button class="act-btn green" onclick="exportRemarkAuditCSV()">⬇ Export CSV</button>
       </div>
@@ -3331,7 +3331,7 @@ function renderStationMasterTable(){
       ? '<span class="status-badge" style="background:#e8f7ef;color:#087f5b;border:1px solid #b9ead9">🟢 Online</span>'
       : '<span class="status-badge" style="background:#fff7e8;color:#b87300;border:1px solid #f5dfb3">⚠️ ไม่พบสถานะ AMS</span>';
     return `<tr>
-      <td><div class="station-cell"><div class="station-identity-inline station-master-identity"><span class="station-code">${stationToolsIcon(r.siteId,r.siteName,'network-master',-1)}${siteIdDisplayHtml(r.siteId)}</span><span class="station-fullname">${escapeHtml(r.siteName||'—')}</span></div>${stationMasterRemoteButtons(r.raw,r.siteId,r.siteName)}</div></td>
+      <td><div class="station-cell"><div class="station-identity-inline station-master-identity"><span class="station-code">${stationToolsIcon(r.siteId,r.siteName,'network-master',-1)}${siteIdDisplayHtml(r.siteId)}</span><span class="station-fullname">${escapeHtml(r.siteName||'—')}</span></div>${stationMasterRemoteButtons(r.raw,r.siteId,r.siteName)}${recoveryStationHtml(r.siteId)}</div></td>
       <td>${escapeHtml(r.province||'—')}</td>
       <td style="white-space:nowrap">${fmtTS(r.lastData)}</td>
       <td>${status}</td>
@@ -3368,7 +3368,7 @@ function getRemarkAudit(siteId, currentNote){
   // Priority 1: Central Manager Audit (shared audit from every Dashboard machine).
   // Match BOTH Site ID and exact Remark so a newer/different Remark is never attributed to the wrong user.
   const centralEvents=Array.isArray(REMARK_AUDIT_REPORT?.events) ? REMARK_AUDIT_REPORT.events : [];
-  const centralMatches=centralEvents
+  const centralMatches=centralEvents.filter(ev=>ev.source!=='RECOVERY')
     .filter(ev=>String(ev?.site_id||'')===sid && String(ev?.note??'')===targetNote)
     .sort((a,b)=>String(b?.saved_at||b?.received_at||'').localeCompare(String(a?.saved_at||a?.received_at||'')));
   if(centralMatches.length){
@@ -3385,7 +3385,7 @@ function getRemarkAudit(siteId, currentNote){
   if(local && String(local.note)===targetNote) return local;
 
   // Audit exists for the site, but none matches the Remark currently shown.
-  if(live || local || centralEvents.some(ev=>String(ev?.site_id||'')===sid)){
+  if(live || local || centralEvents.some(ev=>ev.source!=='RECOVERY'&&String(ev?.site_id||'')===sid)){
     return {unknown:true, source:'AUDIT_MISMATCH'};
   }
   return null;
@@ -3411,6 +3411,10 @@ function amsSplitSignedRemark(value){
   return {body:text.slice(0,match.index).trimEnd(),signature:match[0].trim()};
 }
 
+function recoveryStationHtml(siteId){
+ const rows=opsCentralEvents().filter(e=>e.source==='RECOVERY'&&e.event==='remark_save'&&String(e.site_id)===String(siteId)).sort((a,b)=>String(b.saved_at).localeCompare(String(a.saved_at))).slice(0,6);
+ return rows.length?`<details style="margin-top:6px;font-size:11px;color:var(--text-dim)"><summary>Recovery · ${escapeHtml(rows[0].note)}</summary>${rows.map(e=>`<div>${escapeHtml(formatAuditTime(e.saved_at))} · ${escapeHtml(e.note)}</div>`).join('')}</details>`:'';
+}
 function remarkAuditHtml(siteId, currentNote){
   const signed=amsSplitSignedRemark(currentNote);
   if(signed.signature)return `<span class="remark-audit-meta known remark-author-inline"> · ${escapeHtml(signed.signature)}</span>`;
@@ -3490,14 +3494,14 @@ function renderTable(){
       ? `<div class="remark-inline">
            <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">หมายเหตุ</div>
            <div class="resolved-note-full">${r.resolveNote?escapeHtml(r.resolveNote):'—'}</div>
-            ${remarkAuditHtml(r.siteId, r.note || r.resolveNote || '')}
+            ${remarkAuditHtml(r.siteId, r.note || r.resolveNote || '')}${recoveryStationHtml(r.siteId)}
          </div>`
       : `<div class="remark-inline">
            <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">หมายเหตุ</div>
            <div class="note-editable${!r.note?' placeholder':''}" contenteditable="true" data-idx="${r._idx}"
                 onfocus="onNoteFocus(this)" onblur="onNoteBlur(this,${r._idx})"
                 onkeydown="onNoteKeydown(event,this)">${r.note?escapeHtml(amsSplitSignedRemark(r.note).body):'🔴 รอดำเนินการ (คลิกตรงนี้เพื่อบันทึกหมายเหตุ)'}</div>
-            ${remarkAuditHtml(r.siteId, r.note)}
+            ${remarkAuditHtml(r.siteId, r.note)}${recoveryStationHtml(r.siteId)}
            <div class="note-save-hint">Enter เพื่อบันทึก · Shift+Enter ขึ้นบรรทัดใหม่</div>
          </div>`;
 
@@ -5258,7 +5262,7 @@ async function getExportRemarkAuditEvents(){
 function exportAuditMeta(siteId,note,auditEvents){
   const sid=String(siteId||'');
   const targetNote=String(note??'');
-  const events=(auditEvents||[]).filter(ev=>String(ev?.site_id||'')===sid);
+  const events=(auditEvents||[]).filter(ev=>ev.source!=='RECOVERY'&&String(ev?.site_id||'')===sid);
   events.sort((a,b)=>String(b?.saved_at||b?.received_at||'').localeCompare(String(a?.saved_at||a?.received_at||'')));
 
   // Exact Remark match is important; do not attribute a user to a different/newer Remark.
@@ -7271,6 +7275,7 @@ async function refreshCentralRemarkAuditCache(){
       if(!j?.success || !Array.isArray(j.events)) throw new Error('Invalid Central Audit response');
       if(AMS_AUTH_TOKEN!==token) return false;
       REMARK_AUDIT_REPORT={...REMARK_AUDIT_REPORT,events:j.events};
+      renderOperationsIntelligence(); updateRemarkAuditSummary();
       return true;
     }finally{clearTimeout(timer);}
   }catch(e){
@@ -7316,7 +7321,7 @@ async function loadRemarkAuditReport(force){
   }
 }
 function renderRemarkAuditReport(){
-  const d=REMARK_AUDIT_REPORT||{}, events=Array.isArray(d.events)?d.events:[];
+  const d=REMARK_AUDIT_REPORT||{}, events=Array.isArray(d.events)?d.events.filter(e=>e.event==='remark_save'):[];
   const q=String(document.getElementById('auditSearch')?.value||'').trim().toLowerCase();
   const uf=String(document.getElementById('auditUserFilter')?.value||''); const sf=String(document.getElementById('auditSourceFilter')?.value||'');
   const filtered=events.filter(ev=>{const key=auditEventUser(ev)+'|'+auditEventUid(ev);if(uf&&key!==uf)return false;if(sf&&String(ev.source||'')!==sf)return false;if(q){const txt=[auditEventUser(ev),auditEventUid(ev),ev.site_id,ev.origin_machine,ev.note,ev.source].join(' ').toLowerCase();if(!txt.includes(q))return false;}return true;});
