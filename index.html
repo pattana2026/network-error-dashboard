@@ -5936,6 +5936,25 @@ function addContractEmail(){
 function removeContractEmail(i){ alert('Email ที่บันทึกแล้วไม่สามารถลบจาก Dashboard ได้');
 }
 
+function openContractZimbra(to, subject, body){
+  // Keep the full original message out of the request URL.
+  const url='https://mail.flowco.co.th/?view=compose&to='+encodeURIComponent(to)+'&subject='+encodeURIComponent(subject);
+  const dialog=document.createElement('dialog');
+  dialog.style.cssText='width:min(720px,94vw);max-height:90vh;padding:22px;border:1px solid #d6dde8;border-radius:14px;color:#17324d;background:#fff;';
+  const heading=document.createElement('h3'); heading.textContent='Zimbra Webmail — เตรียม Email'; dialog.append(heading);
+  const hint=document.createElement('p'); hint.textContent='คัดลอกเนื้อหา แล้วเปิด Zimbra และวางในช่อง Body (Ctrl+V) ก่อนแนบเอกสารและส่ง'; hint.style.margin='10px 0'; dialog.append(hint);
+  for(const [label,value] of [['To',to],['Subject',subject],['Body',body]]){
+    const title=document.createElement('label'); title.textContent=label; title.style.cssText='display:block;font-weight:700;margin-top:8px'; dialog.append(title);
+    const field=document.createElement('textarea'); field.value=value; field.readOnly=true; field.rows=label==='Body'?10:2; field.style.cssText='width:100%;padding:8px;border:1px solid #ccd6e2;border-radius:6px;font:inherit;'; dialog.append(field);
+    const copy=document.createElement('button'); copy.type='button'; copy.className='icon-btn'; copy.textContent='คัดลอก '+label; copy.onclick=async()=>{field.focus();field.select();try{await navigator.clipboard.writeText(value);copy.textContent='คัดลอกแล้ว';}catch(e){copy.textContent='กด Ctrl+C เพื่อคัดลอก';}}; dialog.append(copy);
+  }
+  const actions=document.createElement('div'); actions.style.cssText='display:flex;gap:10px;margin-top:16px'; dialog.append(actions);
+  const open=document.createElement('button'); open.type='button'; open.className='modal-confirm'; open.textContent='เปิด Zimbra Webmail'; open.onclick=()=>window.open(url.length<=1800?url:'https://mail.flowco.co.th/?view=compose','_blank','noopener,noreferrer'); actions.append(open);
+  const close=document.createElement('button'); close.type='button'; close.className='modal-cancel'; close.textContent='ปิด'; close.onclick=()=>dialog.close(); actions.append(close);
+  if(url.length>1800) hint.textContent+=' — ผู้รับและหัวข้อยาวเกินเกณฑ์ ให้คัดลอกไปวางเองด้วย';
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true}); document.body.append(dialog); dialog.showModal();
+}
+
 function sendContractSiteEmail(siteId){
   const r=getContractData().find(x=>String(x.siteId)===String(siteId));
   if(!r){ alert('ไม่พบข้อมูลสัญญาของสถานี '+siteId); return; }
@@ -5958,35 +5977,7 @@ function sendContractSiteEmail(siteId){
   }
 
   const subject=`แจ้งต่ออายุสัญญาบริการ AMS – ${r.siteId} ${r.siteName}`;
-  let body=`เรียน ลูกค้าบริษัทน้ำมัน / ผู้ประสานงานสถานี\n\n`;
-  body+=`เรื่อง การต่ออายุสัญญาบริการ AMS (ATG Monitoring Service)\n\n`;
-  body+=`บริษัท โฟลว์โก้ จำกัด ขอขอบพระคุณที่ท่านให้ความไว้วางใจใช้บริการ AMS (ATG Monitoring Service) สำหรับการติดตามและให้บริการที่เกี่ยวข้องกับระบบเครื่องวัดระดับน้ำมันใต้ดินอัตโนมัติ (ATG)\n\n`;
-  body+=`สัญญาบริการของสถานีมีรายละเอียดดังนี้\n\n`;
-  body+=`รหัสสถานี: ${r.siteId}\n`;
-  body+=`ชื่อสถานี: ${r.siteName}\n`;
-  body+=`จังหวัด: ${r.province||'—'}\n`;
-  body+=`ประเภทการซื้อ (Purchase Type): ${r.purchaseTypeRaw||r.purchaseType||'—'}\n`;
-  body+=`วันเริ่มสัญญา: ${startStr}\n`;
-  body+=`วันสิ้นสุดสัญญา: ${endStr}\n`;
-  body+=`สถานะสัญญา: ${remain}\n\n`;
-  body+=`หากทางสถานีประสงค์ต่ออายุสัญญาบริการ AMS ท่านจะได้รับบริการดังต่อไปนี้\n\n`;
-  body+=`1. Monitoring & Accuracy – เฝ้าติดตามข้อมูลและความแม่นยำของเครื่องวัดระดับน้ำมันใต้ดินอัตโนมัติ\n`;
-  body+=`2. Alarm Notification – แจ้งเตือนเมื่อระบบตรวจพบความผิดปกติ เช่น ระดับน้ำในถังสูง หรือระดับน้ำมันสูงเกินกำหนด\n`;
-  body+=`3. Automatic Reports – จัดส่งรายงานประจำวัน/ประจำเดือน รายงานสรุปน้ำมันคงเหลือ และรายงานการรับน้ำมัน ผ่านทาง E-mail\n`;
-  body+=`4. Web Monitoring – สามารถตรวจสอบข้อมูลสรุปน้ำมันคงเหลือและข้อมูลการเคลื่อนไหวของน้ำมันประจำวันผ่านระบบเว็บไซต์\n`;
-  body+=`5. Flowco Care Application – สามารถตรวจสอบข้อมูลสรุปน้ำมันคงเหลือผ่าน Application Flowco Care บนสมาร์ทโฟน\n\n`;
-  body+=`เพื่อประกอบการพิจารณาต่ออายุสัญญา บริษัทฯ ได้จัดส่งเอกสารที่เกี่ยวข้องมาพร้อม E-mail ฉบับนี้ ได้แก่\n\n`;
-  body+=`1. ใบเสนอราคา (Quotation)\n`;
-  body+=`2. ใบแจ้งการชำระเงิน (Payment Notice)\n\n`;
-  body+=`สามารถชำระค่าบริการผ่านบัญชีธนาคารของ บริษัท โฟลว์โก้ จำกัด ดังนี้\n\n`;
-  body+=`ธนาคารไทยพาณิชย์: 052-2-44666-9\n`;
-  body+=`ธนาคารกสิกรไทย: 070-2-84478-9\n\n`;
-  body+=`เมื่อดำเนินการชำระเรียบร้อยแล้ว กรุณาแจ้งกลับพร้อมส่งหลักฐานการชำระเงินทาง E-mail เพื่อให้บริษัทฯ ดำเนินการในขั้นตอนต่อไป\n\n`;
-  body+=`หากต้องการข้อมูลเพิ่มเติมเกี่ยวกับบริการหรือการต่ออายุสัญญา สามารถติดต่อทีม AMS ได้ตามช่องทางที่บริษัทกำหนด\n\n`;
-  body+=`จึงเรียนมาเพื่อโปรดพิจารณา และขอขอบพระคุณเป็นอย่างสูงที่ให้ความไว้วางใจบริษัท โฟลว์โก้ จำกัด ในการให้บริการเสมอมา\n\n`;
-  body+=`ขอแสดงความนับถือ\n`;
-  body+=`AMS – ATG Monitoring Service\n`;
-  body+=`บริษัท โฟลว์โก้ จำกัด (Flowco Co., Ltd.)`;
+  let body=`เรียน ผู้ประกอบการสถานีบริการ\n\nสัญญาบริการ AMS (ระบบเครื่องวัดน้ำมันใต้ดินอัตโนมัติ) ครบกำหนดวันที่ ${endStr} บริษัทฯ ขอเสนอการต่ออายุสัญญา โดยมีบริการดังนี้\n\n1. ติดตามข้อมูลและความแม่นยำของเครื่องวัดน้ำมันใต้ดิน\n2. โทรแจ้งเตือน Alarm กรณีน้ำเข้าถังหรือน้ำมันล้นถัง\n3. ส่งรายงานประจำวัน/เดือน น้ำมันคงเหลือและการรับน้ำมันผ่าน Email\n4. ตรวจสอบข้อมูลน้ำมันคงเหลือและความเคลื่อนไหวผ่านเว็บไซต์\n5. ตรวจสอบน้ำมันคงเหลือผ่าน Application Flowco Care\n\nเอกสารแนบ:\n- ใบเสนอราคา\n- ใบแจ้งการชำระเงิน\n\nสามารถชำระเงินผ่านบัญชีบริษัทฯ ตามเอกสารแนบ (ธนาคารไทยพาณิชย์/กสิกรไทย) และส่งหลักฐานการชำระเงินกลับทาง Email\n\nขอบคุณครับ\n\nพิชัย ลำไธสง\nAMS Team | บริษัท โฟลว์โก้ จำกัด\nMobile: 088-919-5645\nOffice: 02-769-1000 #1522 (08:00-17:00)`;
 
   // สถานะ prepared = เปิดโปรแกรม Email เพื่อเตรียมส่งเท่านั้น ไม่ถือว่าส่งสำเร็จ
   const tracking=lsLoad(SK_CONTRACT_TRACK,{});
@@ -5998,7 +5989,8 @@ function sendContractSiteEmail(siteId){
   // REVIEW V14: ยังใช้ mailto ชั่วคราว จึงบันทึกได้เพียง "เตรียมแจ้ง" เท่านั้น
   // เมื่อเชื่อม Outlook/Graph ผ่าน Local Client สำเร็จ ให้เปลี่ยนสถานะเป็น notified เฉพาะหลัง API ตอบว่าส่งสำเร็จ
   const to=recipients.join(';');
-  window.open(`https://mail.flowco.co.th/?view=compose&to=${encodeURIComponent(to)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,'_blank','noopener,noreferrer');
+  const composeUrl='https://mail.flowco.co.th/?view=compose&to='+encodeURIComponent(to)+'&subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+  window.open(composeUrl,'_blank','noopener,noreferrer');
 }
 
 function sendContractEmail(){
@@ -6064,8 +6056,7 @@ function sendContractEmail(){
   renderContractPage();
 
   // Open mail client (mailto)
-  const zimbraUrl = `https://mail.flowco.co.th/?view=compose&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  window.open(zimbraUrl,'_blank','noopener,noreferrer');
+  openContractZimbra('', subject, body);
 }
 
 
