@@ -2107,6 +2107,16 @@ body > header > .header-right .utility-nav-row{display:flex!important;align-item
 #tableBody .remark-inline .note-editable{display:inline!important;width:auto!important;max-width:100%!important;min-width:10ch!important;vertical-align:baseline!important;overflow-wrap:anywhere!important;}
 #tableBody .remark-inline .remark-author-inline{display:inline!important;margin:0 0 0 5px!important;font-size:11px!important;line-height:1.65!important;vertical-align:baseline!important;white-space:normal!important;}
 </style>
+<style id="ams-variance-fullpage-v11">
+html.ams-variance-fullpage,html.ams-variance-fullpage body{overflow:hidden!important}
+html.ams-variance-fullpage body>header,html.ams-variance-fullpage #dashboardVersionBadge{display:none!important}
+html.ams-variance-fullpage body>main{position:static!important;padding:0!important;margin:0!important;max-width:none!important;width:100%!important}
+html.ams-variance-fullpage #variancePage{position:fixed;inset:0;z-index:99990;background:#111d30;display:flex!important;flex-direction:column;overflow:hidden}
+#amsVarianceToolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:5px 10px;background:#1e3655;color:white;flex:none}
+#amsVarianceToolbar button,#amsVarianceToolbar a{font:inherit;font-size:12px;color:white;background:#294764;border:1px solid #627891;border-radius:5px;padding:5px 9px;cursor:pointer;text-decoration:none}
+#amsVarianceFrameHost{flex:1;min-height:0;overflow:hidden}
+html:not(.ams-authenticated) #variancePage{display:none!important}
+</style>
 </head>
 <!-- DASHBOARD VERSION: V2.11.15 | BUILD: 2026.11.03 | APPROVED HEADER MOCKUP -->
 <body>
@@ -2129,6 +2139,7 @@ body > header > .header-right .utility-nav-row{display:flex!important;align-item
       <button class="nav-btn module-nav active" id="navDashboard" onclick="showPage('dashboard')">📡 Network Monitoring</button>
       <button class="nav-btn module-nav" id="navAlarm" onclick="showPage('alarm')" style="display:none">🚨 Alarm Management</button>
       <button class="nav-btn module-nav" id="navContract" onclick="showPage('contract')" style="display:none">📋 Contract Management</button>
+      <button class="nav-btn module-nav" id="navVariance" onclick="showPage('variance')" style="display:none">📈 Variance Intelligence</button>
       <button class="nav-btn module-nav" id="navReports" onclick="showPage('reports')" style="display:none!important" aria-hidden="true" tabindex="-1">📊 Reports & Analytics</button>
     </div>
   </div>
@@ -2687,6 +2698,13 @@ body > header > .header-right .utility-nav-row{display:flex!important;align-item
   </div>
 </div>
 
+<section id="variancePage" style="display:none">
+  <div id="amsVarianceToolbar">
+    <button type="button" onclick="amsVarianceBack()">← Back to AMS Service Intelligence Center</button>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="amsVarianceLoad(true)">↻ Reload Variance</button><a href="https://pattana2026.github.io/AMS/Variance_Dashboard.html" target="_blank" rel="noopener noreferrer">เปิดหน้าเดิม ↗</a></div>
+  </div>
+  <div id="amsVarianceFrameHost"></div>
+</section>
 </main>
 
 <!-- EXPORT MODAL -->
@@ -4205,7 +4223,7 @@ function exportCSV(){
 const AMS_AUTH_API='https://ams-dashboard-api.pchancheam.workers.dev';
 let AMS_AUTH_TOKEN=null, AMS_AUTH_USER=null, AMS_AUTH_PERMISSIONS=[];
 let MODULE_ACCESS={checked:false,isPatt:false,username:'',rawUser:null};
-const AMS_PAGE_MODULE={dashboard:'network_error',analysis:'analysis',errhistory:'network_error',alarm:'alarm',contract:'contract',reports:'analysis'};
+const AMS_PAGE_MODULE={dashboard:'network_error',analysis:'analysis',errhistory:'network_error',alarm:'alarm',contract:'contract',reports:'analysis',variance:'network_error'};
 function amsAllowed(module,action='can_view'){
   if(!AMS_AUTH_USER)return false;
   // Match the existing Cloudflare Worker authorization policy:
@@ -4221,6 +4239,8 @@ function applyModuleNavVisibility(){
   const show=(id,on)=>{const el=document.getElementById(id);if(el)el.style.display=on?'flex':'none';};
   show('navDashboard',amsAllowed('network_error'));
   show('navContract',amsAllowed('contract'));
+  show('navVariance',amsAllowed('network_error'));
+  if(!amsAllowed('network_error')) amsVarianceUnload();
   show('navReports',amsAllowed('analysis'));
   show('navAlarm',amsAllowed('alarm'));
   show('navAnalysis',amsAllowed('network_error'));
@@ -4240,6 +4260,32 @@ function requirePattAccess(featureName='ฟังก์ชันนี้'){
   return false;
 }
 function isPattOnlyPage(page){return !amsAllowed(AMS_PAGE_MODULE[page]||'network_error');}
+// Variance V1: isolated, lazy-loaded GitHub Pages application.
+let amsVariancePreviousPage='dashboard';
+function amsVarianceBack(){
+  const candidates=[amsVariancePreviousPage,'dashboard','contract','alarm','reports'];
+  const page=candidates.find(p=>p!=='variance' && amsAllowed(AMS_PAGE_MODULE[p]||'network_error'));
+  if(page)showPage(page);
+}
+function amsVarianceUnload(){
+  document.documentElement.classList.remove('ams-variance-fullpage');
+  const section=document.getElementById('variancePage');
+  if(section)section.style.display='none';
+  const host=document.getElementById('amsVarianceFrameHost');
+  if(host)host.replaceChildren();
+}
+function amsVarianceLoad(reload=false){
+  if(!amsAllowed('network_error') || currentPage2!=='variance')return;
+  const host=document.getElementById('amsVarianceFrameHost');
+  if(!host)return;
+  if(host.firstElementChild && !reload)return;
+  const frame=document.createElement('iframe');
+  frame.title='Variance Intelligence';
+  frame.referrerPolicy='no-referrer';
+  frame.style.cssText='display:block;width:100%;height:100%;border:0;background:white';
+  frame.src='https://pattana2026.github.io/AMS/Variance_Dashboard.html';
+  host.replaceChildren(frame);
+}
 // ══ PAGE NAV ══
 function showPage(page){
   if(page==='errhistory') page='analysis'; // legacy links route to consolidated Analytics
@@ -4248,6 +4294,8 @@ function showPage(page){
     return;
   }
 
+  if(page==='variance' && currentPage2!=='variance')amsVariancePreviousPage=currentPage2;
+  document.documentElement.classList.toggle('ams-variance-fullpage',page==='variance');
   currentPage2=page;
   const pages={
     dashboard: document.getElementById('dashboardPage'),
@@ -4255,6 +4303,7 @@ function showPage(page){
     alarm:     document.getElementById('alarmPage'),
     contract:  document.getElementById('contractPage'),
     reports:   document.getElementById('reportsPage'),
+    variance:  document.getElementById('variancePage'),
   };
   const navs={
     dashboard: document.getElementById('navDashboard'),
@@ -4263,6 +4312,7 @@ function showPage(page){
     contract:  document.getElementById('navContract'),
     errhistory:document.getElementById('navErrHistory'),
     reports:   document.getElementById('navReports'),
+    variance:  document.getElementById('navVariance'),
   };
   Object.values(pages).forEach(el=>{if(el)el.style.display='none';});
   Object.values(navs).forEach(el=>{if(el)el.classList.remove('active');});
@@ -4271,6 +4321,7 @@ function showPage(page){
   if(pg) pg.style.display='block';
   if(nb) nb.classList.add('active');
 
+  if(page==='variance'){document.getElementById('uploadZone').style.display='none';amsVarianceLoad();}
   if(page!=='alarm') stopAlarmAutoRefresh();
   if(page==='analysis'){renderAnalysis();renderErrHistoryKPIs();renderErrHistory();amsRenderTopRecurring();}
   if(page==='alarm'){
@@ -4288,7 +4339,7 @@ function showPage(page){
 // ══ SHOW DASHBOARD ══
 function showDashboard(){
   document.getElementById('uploadZone').style.display='none';
-  document.getElementById('dashboardPage').style.display='block';
+  if(currentPage2!=='variance') document.getElementById('dashboardPage').style.display='block';
 
   // Network + Contract show immediately. patt-only modules remain hidden until /api/health confirms patt.
   applyModuleNavVisibility();
