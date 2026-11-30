@@ -1506,6 +1506,15 @@ header .header-right{display:flex!important;flex-direction:column!important;alig
 
 .station-tools-icon{border:1px solid #dbe4ef;background:#fff;border-radius:7px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;margin-right:6px;vertical-align:middle;font-size:14px;line-height:1;box-shadow:0 1px 2px rgba(15,23,42,.06)}
 .station-tools-icon:hover{background:#eef6ff;border-color:#9ec5f8;transform:translateY(-1px)}
+
+/* Team Activity: fixed readable columns, scoped to this table only. */
+#dashboardPage table.ops-team-table{width:100%;min-width:700px;table-layout:fixed;}
+#dashboardPage table.ops-team-table th,#dashboardPage table.ops-team-table td{padding:12px 10px;white-space:nowrap;box-sizing:border-box;}
+#dashboardPage table.ops-team-table th:first-child,#dashboardPage table.ops-team-table td:first-child{width:180px;text-align:left;white-space:normal;overflow-wrap:anywhere;}
+#dashboardPage table.ops-team-table th:nth-child(2),#dashboardPage table.ops-team-table th:nth-child(3){width:90px;}
+#dashboardPage table.ops-team-table th:nth-child(4),#dashboardPage table.ops-team-table th:nth-child(5){width:115px;}
+#dashboardPage table.ops-team-table th:nth-child(6){width:110px;}
+#dashboardPage table.ops-team-table th:not(:first-child),#dashboardPage table.ops-team-table td:not(:first-child){text-align:center;}
 </style>
 
 <style id="remark-audit-v17">
@@ -2223,7 +2232,7 @@ html:not(.ams-authenticated) #variancePage{display:none!important}
       <div class="ops-intel-grid">
         <div class="ops-box">
           <div class="ops-box-head"><b>👥 Team Activity · ใครทำอะไร</b><span id="opsActivityCoverage">Central Audit</span></div>
-          <div class="ops-table-wrap"><table class="ops-table"><thead><tr><th>User</th><th>Remark</th><th>Restart</th><th>Reset Cache</th><th>Reset Daily</th><th>รวม Action</th></tr></thead><tbody id="opsTeamBody"><tr><td colspan="6" class="ops-empty">กำลังประมวลผล Activity</td></tr></tbody></table></div>
+          <div class="ops-table-wrap"><table class="ops-table ops-team-table"><thead><tr><th>User</th><th>Remark</th><th>Restart</th><th>Reset Cache</th><th>Reset Daily</th><th>รวม Action</th></tr></thead><tbody id="opsTeamBody"><tr><td colspan="6" class="ops-empty">กำลังประมวลผล Activity</td></tr></tbody></table></div>
         </div>
         <div class="ops-box">
           <div class="ops-box-head"><b>🔥 Top Error Stations</b><span>เรียงจำนวน Error มาก → น้อย</span></div>
@@ -2495,6 +2504,7 @@ html:not(.ams-authenticated) #variancePage{display:none!important}
       <div style="display:flex;gap:8px;align-items:center">
         <button class="icon-btn" onclick="exportContractTrackingCSV()" style="white-space:nowrap">⬇ Export ติดตาม</button>
         
+<span id="contractSyncStatus" style="font-size:11px;color:var(--text-muted)">Central Sync: รอข้อมูล</span>
 <select id="contractPurchaseFilter" onchange="renderContractPage()" style="background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:7px 10px;color:var(--text);font-family:var(--sans);font-size:12px">
   <option value="all">Purchase Type: ทั้งหมด</option>
   <option value="ซื้อ">ซื้อ</option>
@@ -4331,7 +4341,7 @@ function showPage(page){
     refreshAlarmDashboard(true);   // instant read from Local Client Server Alarm Cache
     startAlarmAutoRefresh();       // lightweight cache-status polling while Alarm page is open
   }
-  if(page==='contract') renderContractPage();
+  if(page==='contract'){renderContractPage();contractRefresh();}
   if(page==='errhistory'){ renderErrHistoryKPIs(); renderErrHistory(); }
   if(page==='reports'){ captureDailyRecord(false); renderReportsAnalytics(); }
 }
@@ -5796,10 +5806,43 @@ function setContractSort(key){
   else {contractSortKey=key;contractSortDir='asc';}
   renderContractPage();
 }
+let contractSyncToken=null,contractSyncReady=false,contractSyncBusy=false,contractSaving=false,contractShared={};
+function contractSharedTrack(){return contractSyncToken===AMS_AUTH_TOKEN&&contractSyncReady?contractShared:{};}
+async function contractRequest(method,body,token){
+  if(!token||token!==AMS_AUTH_TOKEN)throw Error('Session changed');
+  const r=await fetch(AMS_AUTH_API+'/contract/followup',{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'HTTP '+r.status);return j;
+}
+async function contractRefresh(){
+  const token=AMS_AUTH_TOKEN;if(!token||contractSyncBusy||!amsAllowed('contract','can_view'))return;
+  if(contractSyncToken!==token){contractShared={};contractSyncReady=false;contractSyncToken=token;}
+  contractSyncBusy=true;
+  try{
+    const old=lsLoad(SK_CONTRACT_TRACK,{}), done=lsLoad(SK_CONTRACT_TRACK+'_migrated',{});
+    if(amsAllowed('contract','can_comment'))for(const [sid,data] of Object.entries(old)){
+      if(!data||!data.status)continue;
+      const signature=JSON.stringify(data);if(done[sid]?.signature===signature&&done[sid]?.complete)continue;
+      const id=done[sid]?.signature===signature?done[sid].id:crypto.randomUUID();
+      done[sid]={signature,id,complete:false};lsSave(SK_CONTRACT_TRACK+'_migrated',done);
+      await contractRequest('POST',{site_id:sid,kind:'import',event_id:id,data},token);
+      done[sid].complete=true;lsSave(SK_CONTRACT_TRACK+'_migrated',done);
+    }
+    const j=await contractRequest('GET',null,token);if(token!==AMS_AUTH_TOKEN)return;
+    contractShared=Object.fromEntries(j.rows.map(r=>[r.site_id,r]));contractSyncReady=true;setEl('contractSyncStatus','Central Sync · '+new Date().toLocaleTimeString('th-TH'));
+    if(currentPage2==='contract')renderContractPage();
+  }catch(e){if(token===AMS_AUTH_TOKEN){contractSyncReady=false;setEl('cntContractFollowup','—');setEl('contractSyncStatus','Central Sync ไม่สำเร็จ: '+e.message);console.warn('Contract sync:',e.message);}}finally{contractSyncBusy=false;}
+}
+async function contractPrepare(ids){
+  const token=AMS_AUTH_TOKEN;
+  try{for(const sid of ids)await contractRequest('POST',{site_id:String(sid),kind:'prepare',event_id:crypto.randomUUID(),data:{status:'prepared'}},token);}
+  catch(e){alert('บันทึกสถานะเตรียมแจ้งไม่ครบ: '+e.message);}finally{await contractRefresh();}
+}
+setInterval(()=>{if(currentPage2==='contract')contractRefresh();},15000);
+
 function sortContractRows(rows){
   const d=contractSortDir==='asc'?1:-1;
   const docs=lsLoad(SK_CONTRACT_DOCS,{});
-  const tracking=lsLoad(SK_CONTRACT_TRACK,{});
+  const tracking=contractSharedTrack();
   const val=(r,key)=>{
     if(key==='startDate'||key==='endDate') return r[key] ? r[key].getTime() : null;
     if(key==='daysLeft') return r.daysLeft;
@@ -5824,7 +5867,7 @@ function applyContractStatusFilter(rows){
   else if(contractFilter === 'soon30') out = out.filter(r => r.status === 'soon30');
   else if(contractFilter === 'soon90') out = out.filter(r => r.status === 'soon90');
   else if(contractFilter === 'followup'){
-    const tr=lsLoad(SK_CONTRACT_TRACK,{});
+    const tr=contractSharedTrack();
     out=out.filter(r=>['prepared','notified','waiting'].includes(tr[r.siteId]?.status));
   }
   return out;
@@ -5849,9 +5892,10 @@ function updatePurchaseTypeCounts(rows){
 }
 function renderContractPage(){
   contractData = getContractData();
-  const unified=getUnifiedStationKPI();
-  const contractScope=contractData.length;
-  const contractHealthy=contractData.filter(r=>r.status==='ok').length;
+  const purchase=document.getElementById("contractPurchaseFilter")?.value||"all";
+  const kpiRows=contractData.filter(r=>purchase==="all"||r.purchaseType===purchase);
+  const contractScope=kpiRows.length;
+  const contractHealthy=kpiRows.filter(r=>r.status==='ok').length;
   const contractNeedAction=Math.max(0,contractScope-contractHealthy);
   setEl('contractKpiAutoTotal',contractScope);
   setEl('contractKpiOnline',contractHealthy);
@@ -5859,14 +5903,14 @@ function renderContractPage(){
   const contractHealth=contractScope?(contractHealthy/contractScope)*100:0;
   setEl('contractKpiNetworkHealth',contractScope?contractHealth.toFixed(1)+'%':'0%');
   setEl('contractKpiNetworkHealthSub',contractScope?`${contractHealthy} / ${contractScope} สถานีสัญญาปกติ · ต้องดำเนินการ ${contractNeedAction}`:'รอข้อมูล Contract');
-  const expired = contractData.filter(r => r.status === 'expired').length;
-  const soon30  = contractData.filter(r => r.status === 'soon30' || r.status === 'expired').length;
-  const soon90  = contractData.filter(r => ['soon30','soon90','expired'].includes(r.status)).length;
+  const expired = kpiRows.filter(r => r.status === 'expired').length;
+  const soon30  = kpiRows.filter(r => r.status === 'soon30' || r.status === 'expired').length;
+  const soon90  = kpiRows.filter(r => ['soon30','soon90','expired'].includes(r.status)).length;
   setEl('cntExpired', expired);
-  setEl('cntSoon30',  contractData.filter(r=>r.status==='soon30').length);
-  setEl('cntSoon90',  contractData.filter(r=>r.status==='soon90').length);
-  const track=lsLoad(SK_CONTRACT_TRACK,{});
-  setEl('cntContractFollowup', contractData.filter(r=>['notified','waiting','prepared'].includes(track[r.siteId]?.status)).length);
+  setEl('cntSoon30',  kpiRows.filter(r=>r.status==='soon30').length);
+  setEl('cntSoon90',  kpiRows.filter(r=>r.status==='soon90').length);
+  const track=contractSharedTrack();
+  setEl('cntContractFollowup', !contractSyncReady||contractSyncToken!==AMS_AUTH_TOKEN?'—':kpiRows.filter(r=>['notified','waiting','prepared'].includes(track[r.siteId]?.status)).length);
   updatePurchaseTypeCounts(contractData);
   const provCount=contractData.filter(r=>r.province).length;
   setEl('contractProvinceCoverage',`จังหวัดที่มีข้อมูล ${provCount}/${contractData.length} สถานี`);
@@ -5901,7 +5945,7 @@ function renderContractTable(){
   rows = sortContractRows(rows);
 
   const docs = lsLoad(SK_CONTRACT_DOCS, {});
-  const tracking = lsLoad(SK_CONTRACT_TRACK, {});
+  const tracking = contractSharedTrack();
   const tbody = document.getElementById('contractBody');
   if(!tbody) return;
 
@@ -6031,11 +6075,7 @@ function sendContractSiteEmail(siteId){
   let body=`เรียน ผู้ประกอบการสถานีบริการ\n\nสัญญาบริการ AMS (ระบบเครื่องวัดน้ำมันใต้ดินอัตโนมัติ) ครบกำหนดวันที่ ${endStr} บริษัทฯ ขอเสนอการต่ออายุสัญญา โดยมีบริการดังนี้\n\n1. ติดตามข้อมูลและความแม่นยำของเครื่องวัดน้ำมันใต้ดิน\n2. โทรแจ้งเตือน Alarm กรณีน้ำเข้าถังหรือน้ำมันล้นถัง\n3. ส่งรายงานประจำวัน/เดือน น้ำมันคงเหลือและการรับน้ำมันผ่าน Email\n4. ตรวจสอบข้อมูลน้ำมันคงเหลือและความเคลื่อนไหวผ่านเว็บไซต์\n5. ตรวจสอบน้ำมันคงเหลือผ่าน Application Flowco Care\n\nเอกสารแนบ:\n- ใบเสนอราคา\n- ใบแจ้งการชำระเงิน\n\nสามารถชำระเงินผ่านบัญชีบริษัทฯ ตามเอกสารแนบ (ธนาคารไทยพาณิชย์/กสิกรไทย) และส่งหลักฐานการชำระเงินกลับทาง Email\n\nขอบคุณครับ\n\nพิชัย ลำไธสง\nAMS Team | บริษัท โฟลว์โก้ จำกัด\nMobile: 088-919-5645\nOffice: 02-769-1000 #1522 (08:00-17:00)`;
 
   // สถานะ prepared = เปิดโปรแกรม Email เพื่อเตรียมส่งเท่านั้น ไม่ถือว่าส่งสำเร็จ
-  const tracking=lsLoad(SK_CONTRACT_TRACK,{});
-  const prev=tracking[r.siteId]||{};
-  if(!prev.status||prev.status==='new') tracking[r.siteId]={...prev,status:'prepared',preparedAt:new Date().toISOString()};
-  lsSave(SK_CONTRACT_TRACK,tracking);
-  renderContractPage();
+  contractPrepare([r.siteId]);
 
   // REVIEW V14: ยังใช้ mailto ชั่วคราว จึงบันทึกได้เพียง "เตรียมแจ้ง" เท่านั้น
   // เมื่อเชื่อม Outlook/Graph ผ่าน Local Client สำเร็จ ให้เปลี่ยนสถานะเป็น notified เฉพาะหลัง API ตอบว่าส่งสำเร็จ
@@ -6101,10 +6141,7 @@ function sendContractEmail(){
   body += `— AMS Network Error Dashboard (Flowco)\n`;
 
   // บันทึกว่าเตรียมแจ้งแล้วเท่านั้น — ไม่ถือว่าส่ง Email สำเร็จ
-  const track=lsLoad(SK_CONTRACT_TRACK,{});
-  urgent.forEach(r=>{ const old=track[r.siteId]||{}; if(!['notified','waiting','renewed','declined'].includes(old.status)) track[r.siteId]={...old,status:'prepared',prepared_at:new Date().toISOString()}; });
-  lsSave(SK_CONTRACT_TRACK,track);
-  renderContractPage();
+  contractPrepare(urgent.map(r=>r.siteId));
 
   // Open mail client (mailto)
   openContractZimbra('', subject, body);
@@ -6119,11 +6156,13 @@ function contractTrackingBadge(t){
   return `<span class="contract-track-chip ${m[0]}">${m[1]}</span>${sub}`;
 }
 
-let currentContractFollowSiteId='';
+let currentContractFollowSiteId='', contractEditVersion=0;
 function openContractFollow(siteId){
   const r=getContractData().find(x=>String(x.siteId)===String(siteId)); if(!r)return;
+  if(contractSyncToken!==AMS_AUTH_TOKEN||!contractSyncReady){alert("กรุณารอโหลดข้อมูลส่วนกลาง");return;}
   currentContractFollowSiteId=siteId;
-  const all=lsLoad(SK_CONTRACT_TRACK,{}), t=all[siteId]||{};
+  const all=contractSharedTrack(), t=all[siteId]||{};
+  contractEditVersion=t.version||0;
   setEl('contractFollowSite',`${r.siteId} · ${r.siteName}`);
   setEl('contractFollowDetail',`สิ้นสุดสัญญา: ${r.endDate?fmtTS(r.endDate).slice(0,10):'—'} · ${r.daysLeft===null?'ไม่พบวันสิ้นสุด':(r.daysLeft<0?'หมดอายุ '+Math.abs(r.daysLeft)+' วัน':'เหลือ '+r.daysLeft+' วัน')}`);
   document.getElementById('contractFollowStatus').value=t.status||'new';
@@ -6134,23 +6173,19 @@ function openContractFollow(siteId){
   document.getElementById('contractFollowModal').classList.add('open');
 }
 function closeContractFollow(){document.getElementById('contractFollowModal').classList.remove('open');}
-function saveContractFollow(){
-  if(!currentContractFollowSiteId)return;
-  const all=lsLoad(SK_CONTRACT_TRACK,{});
-  all[currentContractFollowSiteId]={
-    ...(all[currentContractFollowSiteId]||{}),
-    status:document.getElementById('contractFollowStatus').value,
-    owner:document.getElementById('contractFollowOwner').value.trim(),
-    notified_date:document.getElementById('contractFollowNotified').value,
-    next_followup:document.getElementById('contractFollowNext').value,
-    note:document.getElementById('contractFollowNote').value.trim(),
-    updated_at:new Date().toISOString()
-  };
-  lsSave(SK_CONTRACT_TRACK,all); closeContractFollow(); renderContractPage();
-  showInfoToast('✅ บันทึกการติดตามสัญญา',`Station ID: ${currentContractFollowSiteId}\nข้อมูลถูกบันทึกใน Dashboard เครื่องนี้แล้ว`);
+async function saveContractFollow(){
+  const sid=currentContractFollowSiteId, token=AMS_AUTH_TOKEN;
+  if(!sid||!token||contractSaving)return;
+  contractSaving=true;
+  try{
+    const data={status:document.getElementById('contractFollowStatus').value,owner:document.getElementById('contractFollowOwner').value.trim(),notified_date:document.getElementById('contractFollowNotified').value,next_followup:document.getElementById('contractFollowNext').value,note:document.getElementById('contractFollowNote').value.trim()};
+    await contractRequest('POST',{site_id:String(sid),kind:'save',event_id:crypto.randomUUID(),version:contractEditVersion,data},token);
+    if(token!==AMS_AUTH_TOKEN)return;
+    closeContractFollow(); await contractRefresh(); showInfoToast('บันทึกสำเร็จ','บันทึกข้อมูลส่วนกลางแล้ว');
+  }catch(e){alert('บันทึกไม่สำเร็จ: '+e.message);await contractRefresh();}finally{contractSaving=false;}
 }
 function exportContractTrackingCSV(){
-  const rows=getContractData(), tr=lsLoad(SK_CONTRACT_TRACK,{});
+  const rows=getContractData(), tr=contractSharedTrack();
   const statusName={new:'ยังไม่ดำเนินการ',prepared:'เตรียมแจ้ง',notified:'แจ้งแล้ว',waiting:'รอลูกค้า',renewed:'ต่อสัญญาแล้ว',declined:'ไม่ต่อสัญญา'};
   const data=rows.map(r=>({
     'รหัสสถานี':r.siteId,'ชื่อสถานี':r.siteName,'จังหวัด':r.province,'Purchase Type':r.purchaseTypeRaw,
