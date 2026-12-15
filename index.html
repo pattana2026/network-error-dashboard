@@ -3083,10 +3083,23 @@ function buildNetworkErrorRowsFromMaster(existingRows=[]){
       return {...(existing.get(sid)||{}),...master};
     });
 }
-function stationClosedayError(row, tod=today0()){
-  const cd=parseDate(row['ปิดวันล่าสุด']||row['Last Closed Day']||row.last_closeday);
-  return !cd || cd<tod;
+// Closeday V1: explicit Thailand time; null means unknown, never recovered.
+function stationClosedayState(row, now=Date.now()){
+  const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(row.atgclosetime??''));
+  const v=String(row['ปิดวันล่าสุด']||row['Last Closed Day']||row.last_closeday||'').trim();
+  const d=/^(\d{4})-(\d{2})-(\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(v);
+  if(!m||!d)return null;
+  const local=Date.UTC(+d[1],+d[2]-1,+d[3],+d[4],+d[5],+(d[6]||0));
+  const check=new Date(local);
+  if(check.getUTCFullYear()!==+d[1]||check.getUTCMonth()!==+d[2]-1||check.getUTCDate()!==+d[3])return null;
+  const last=local-7*3600000;
+  if(last>now)return null;
+  const th=new Date(now+7*3600000);
+  let due=Date.UTC(th.getUTCFullYear(),th.getUTCMonth(),th.getUTCDate(),+m[1]-7,+m[2]);
+  if(now<due)due-=86400000;
+  return last<due?'error':'normal';
 }
+function stationClosedayError(row){return stationClosedayState(row)==='error';}
 function processData(){
   const tod=today0();
   displayData=allData.map((row,idx)=>{
@@ -3100,7 +3113,7 @@ function processData(){
     const contact=row['ชื่อผู้ติดต่อ']||'';
     const ageDays=lastData?daysDiff(lastData):999;
     const ageLabel=ageDays<1?'today':ageDays<=3?'days13':'crisis';
-    const closedayError=stationClosedayError(row,tod);
+    const closedayError=stationClosedayError(row);
     const atgModel = cleanATGModelValue(row['ATG Model']||row['atgmodel']||row['atg_model']||'');
     const problemGroup=row['Problem Group']||detectProblemGroup(note,atgModel,siteName);
     return{_idx:idx,siteId,siteName,province,atgModel,problemGroup,note,phone,contact,
@@ -3170,6 +3183,11 @@ function updateKPI(){
   const masterRows=(AUTO_MASTER_DATA||[]).filter(r=>String(r?.['รหัสสถานี']||r?.['Station ID']||r?.site_id||r?.sta_id||'').trim());
   const masterError=masterRows.filter(r=>stationNetworkStatus(r)==='error').length;
   const masterOnline=Math.max(0,masterRows.length-masterError);
+  const cdNow=Date.now();
+  const cdStates=masterRows.map(r=>stationClosedayState(r,cdNow));
+  window.AMS_CLOSEDAY_AUDIT={total:masterRows.length,knownConfig:masterRows.filter(r=>/^([01]\d|2[0-3]):([0-5]\d)$/.test(String(r.atgclosetime??''))).length,normal:cdStates.filter(s=>s==='normal').length,error:cdStates.filter(s=>s==='error').length,unknown:cdStates.filter(s=>s===null).length,checkedAt:new Date(cdNow).toISOString(),errorIds:masterRows.filter((r,i)=>cdStates[i]==='error').map(r=>r['รหัสสถานี']||r.site_id),unknownIds:masterRows.filter((r,i)=>cdStates[i]===null).map(r=>r['รหัสสถานี']||r.site_id)};
+  const cdTab=document.getElementById('tcCloseday');
+  if(cdTab)cdTab.title='Unknown: '+window.AMS_CLOSEDAY_AUDIT.unknown+' / '+masterRows.length;
   setEl('tcAllStations',masterRows.length);setEl('tcOnline',masterOnline);setEl('tcNetwork',tot);setEl('tcCloseday',cls);setEl('tcResolved',res);
   setEl('dToday',tod);setEl('dDays13',d13);setEl('dCrisis',cris);
   setEl('sNetwork',tot);setEl('sCloseday',cls);setEl('sResolved',res);
@@ -3854,7 +3872,7 @@ async function verifyRecoveryResult(t){
 
     const row=displayData.find(x=>String(x.siteId)===String(t.siteId));
     const master=(AUTO_MASTER_DATA||[]).find(x=>stationIdKey(x['รหัสสถานี']||x['Station ID']||x.site_id||x.sta_id)===stationIdKey(t.siteId));
-    const recovered=Boolean(master)&&(t.kind==='network' ? stationNetworkStatus(master)==='online' : !stationClosedayError(master));
+    const recovered=Boolean(master)&&(t.kind==='network' ? stationNetworkStatus(master)==='online' : stationClosedayState(master)==='normal');
 
     if(recovered){
       setRecoveryState(t.siteId,t.kind,{
@@ -6694,6 +6712,7 @@ async function amsDirectProductionSnapshot(){
     'วันที่ติดตั้ง':s.installdate||'',
     // LIVE fields only: never merge embedded/stale data.
     'หมายเหตุ':String(s.remark??''),'Remark':String(s.remark??''),
+    atgclosetime:s.atgclosetime??null,
     iserror:s.iserror
   }));
   const errors=master.filter(r=>r.iserror==='Y');
