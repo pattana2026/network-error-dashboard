@@ -1769,6 +1769,11 @@ header .header-right{display:flex!important;flex-direction:column!important;alig
 .amr-drill-footer{justify-content:center}.amr-drill-footer button{padding:5px 12px;border:1px solid #cad5e5;border-radius:5px;background:white;cursor:pointer}.amr-drill-footer button:disabled{opacity:.45;cursor:default}
 #amrDrillWarning .amr-coverage-notice{padding:7px 12px;color:#865500;background:#fff5d4}
 @media(max-width:650px){#alarmReportResult .amr-type-row{grid-template-columns:minmax(0,1fr) max-content max-content}#alarmReportModal .amr-period{max-width:none}}
+
+/* Compact station view: long names get available space, remark labels wrap */
+#alarmReportResult .amr-detail-wrap .amr-table th:nth-child(5){white-space:normal;min-width:75px;line-height:1.2}
+#alarmReportResult .amr-detail-wrap .amr-table th:nth-child(4),#alarmReportResult .amr-detail-wrap .amr-table th:nth-child(7){white-space:normal;min-width:60px;line-height:1.2}
+#alarmReportResult .amr-detail-wrap .amr-table th:nth-child(6){width:1%}
 </style>
 
 
@@ -7744,7 +7749,7 @@ function alarmMonthlyFmtMonth(ym){
 }
 function alarmMonthlyEsc(v){return alarmEscape(String(v??''));}
 function alarmMonthlyPct(n,d){return d?((n/d)*100).toFixed(1):'0.0';}
-function alarmMonthlyStatusText(s){return s==='notified'?'แจ้งแล้ว':s==='auto'?'Auto':s==='unnotified'?'ยังไม่แจ้ง':(s||'—');}
+function alarmMonthlyStatusText(s){return s==='notified'?'มี Remark':s==='auto'?'Auto':s==='unnotified'?'ไม่มี Remark':(s||'—');}
 function alarmMonthlyDelay(ms){return new Promise(r=>setTimeout(r,ms));}
 
 async function openAlarmMonthlyReport(){
@@ -8101,7 +8106,7 @@ function renderAlarmMonthlyReport(){
   const typeRows=types.map(x=>`<button type="button" class="amr-type-row amr-type-click" ${alarmReportDrillAttrs('type',alarmReportEventCode(x))} title="ดูรายละเอียด Alarm"><div class="amr-type-name"><b>${alarmMonthlyEsc(x.name)}</b><small>${alarmMonthlyEsc(x.group)} · ${alarmMonthlyEsc(x.aa)}/${alarmMonthlyEsc(x.nn)}</small></div><div class="amr-type-bar"><i style="width:${(Number(x.events||0)/maxType*100).toFixed(1)}%"></i></div><div class="amr-type-num">${Number(x.events||0).toLocaleString()}</div><div class="amr-type-sites">${Number(x.station_count||0).toLocaleString()} สถานี</div></button>`).join('');
   const topRows=top.slice(0,10).map((x,i)=>`<tr><td class="amr-rank">${i+1}</td><td class="alarm-code"><button type="button" class="amr-text-link" ${alarmReportDrillAttrs('station',x.sta_id)}>${alarmMonthlyEsc(x.sta_id)}</button></td><td><button type="button" class="amr-text-link amr-name-link" ${alarmReportDrillAttrs('station',x.sta_id)}>${alarmMonthlyEsc(x.sta_name)}</button></td><td class="amr-num"><button type="button" class="amr-cell-link" ${alarmReportDrillAttrs('station',x.sta_id)}>${Number(x.events||0).toLocaleString()}</button></td></tr>`).join('');
   const trendBars=r.annual?AMR_MONTH_LABELS.map((label,i)=>{const x=trend[i],ev=x?Number(x.events||0):0;return x?`<button type="button" class="amr-day amr-month-bar" ${alarmReportDrillAttrs('month',x.ym,x.ym)}><b>${ev.toLocaleString()}</b><div><i style="height:${ev?Math.max(4,ev/maxDay*100):0}%"></i></div><span>${label}</span></button>`:`<div class="amr-day amr-month-future"><b>—</b><div></div><span>${label}</span></div>`;}).join(''):trend.length?trend.map(x=>{const ev=Number(x.events||0),day=String(x.date||'').slice(8,10);return `<div class="amr-day"><b>${ev}</b><div><i style="height:${Math.max(4,ev/maxDay*100)}%"></i></div><span>${alarmMonthlyEsc(day)}</span></div>`}).join(''):'<div class="amr-empty">ไม่มี Alarm ในเดือนนี้</div>';
-  const detailRows=stationRows.map(z=>`<tr data-amr-station-status="${z.status}" data-amr-has-alarm="${z.events?1:0}"><td class="alarm-code"><button type="button" class="amr-text-link" ${alarmReportDrillAttrs('station',z.sta_id)}>${alarmMonthlyEsc(z.sta_id)}</button></td><td><button type="button" class="amr-text-link amr-name-link" ${alarmReportDrillAttrs('station',z.sta_id)}>${alarmMonthlyEsc(z.sta_name)}</button></td><td><span class="amr-station-tag amr-station-${z.status}">${alarmMonthlyEsc(z.status_label)}</span></td><td class="amr-num"><button type="button" class="amr-cell-link" ${alarmReportDrillAttrs('station',z.sta_id)}>${z.events.toLocaleString()}</button></td><td class="amr-num">${z.type_count}</td><td class="amr-num amr-good">${z.notified}</td><td class="amr-num">${z.auto}</td><td class="amr-num ${z.unnotified?'amr-bad':''}">${z.unnotified}</td><td>${alarmMonthlyEsc(z.last_alarm||'—')}</td></tr>`).join('');
+  const detailRows=stationRows.map(z=>`<tr data-amr-station-status="${z.status}" data-amr-has-alarm="${z.events?1:0}"><td class="alarm-code"><button type="button" class="amr-text-link" ${alarmReportDrillAttrs('station',z.sta_id)}>${alarmMonthlyEsc(z.sta_id)}</button></td><td><button type="button" class="amr-text-link amr-name-link" ${alarmReportDrillAttrs('station',z.sta_id)}>${alarmMonthlyEsc(z.sta_name)}</button></td><td><span class="amr-station-tag amr-station-${z.status}">${alarmMonthlyEsc(z.status_label)}</span></td><td class="amr-num"><button type="button" class="amr-cell-link" ${alarmReportDrillAttrs('station',z.sta_id)}>${z.events.toLocaleString()}</button></td><td class="amr-num amr-good">${z.notified}</td><td class="amr-num">${z.auto}</td><td class="amr-num">${z.unnotified}</td><td>${alarmMonthlyEsc(z.last_alarm||'—')}</td></tr>`).join('');
 
   document.getElementById('alarmReportResult').innerHTML=`
     <section class="amr-report-sheet">
@@ -8109,9 +8114,9 @@ function renderAlarmMonthlyReport(){
       <div class="amr-kpis">
         <div><span>Total Stations</span><b>${stations.toLocaleString()}</b><small>${r.annual?'ชุดสถานี ณ วันที่โหลด':'Authorized stations'}</small></div>
         <div><span>Stations with Alarm</span><b>${withAlarm.toLocaleString()}</b><small>${alarmMonthlyPct(withAlarm,stations)}% coverage</small></div>
-        <div><span>Total Alarm Events</span><b>${total.toLocaleString()}</b><small>${alarmPerStation} events / station</small></div>
-        <div><span>Notified</span><b>${notified.toLocaleString()}</b><small>${alarmMonthlyPct(notified,total)}% of events</small></div>
-        <div><span>Unnotified</span><b class="${unnotified?'amr-red':''}">${unnotified.toLocaleString()}</b><small>${alarmMonthlyPct(unnotified,total)}% of events</small></div>
+        <div><span>Total Alarms</span><b>${total.toLocaleString()}</b><small>${alarmPerStation} events / station</small></div>
+        <div><span>Remark Recorded</span><b>${notified.toLocaleString()}</b><small>${alarmMonthlyPct(notified,total)}% of events</small></div>
+        <div><span>No Remark</span><b>${unnotified.toLocaleString()}</b><small>${alarmMonthlyPct(unnotified,total)}% of events</small></div>
         <div><span>No Alarm</span><b>${noAlarm===null?'—':noAlarm.toLocaleString()}</b><small>${noAlarm===null?'รอรายชื่อสถานีครบ':alarmMonthlyPct(noAlarm,stations)+'% of stations'}</small></div>
       </div>
       <div class="amr-grid amr-grid-main">
@@ -8123,8 +8128,8 @@ function renderAlarmMonthlyReport(){
       <div class="amr-card"><div class="amr-card-head amr-station-head"><b>Station Detail · คลิกสถานี</b><div class="amr-station-controls"><label for="amrStationFilter">สถานะ</label><select id="amrStationFilter" onchange="alarmMonthlyFilterStations(this.value)"><option value="all">ทั้งหมด</option><option value="alarm">มี Alarm</option><option value="none">ไม่มี Alarm</option><option value="incomplete">ตรวจสอบไม่ครบ</option></select><span id="amrStationVisible">${stationRows.length.toLocaleString()} / ${stationRows.length.toLocaleString()} สถานี</span></div></div>
       ${!coverage.verified?'<div class="amr-coverage-notice">รายชื่อสถานีในกลุ่มยังไม่ครบ กรุณาอัปเดต Local Client เพื่อแสดงสถานีที่ไม่มี Alarm ทั้งหมด</div>':''}
       ${coverage.incomplete?'<div class="amr-coverage-notice">ตรวจสอบไม่ครบ '+coverage.incomplete.toLocaleString()+' สถานี · ตัวเลข Alarm คือเหตุการณ์ที่อ่านได้จริง ไม่รวมข้อมูลที่ดึงไม่สำเร็จ</div>':''}
-      <div class="table-wrap amr-detail-wrap"><table class="amr-table"><thead><tr><th>Site ID</th><th>Station</th><th>Status</th><th>Events</th><th>Types</th><th>Notified</th><th>Auto</th><th>Unnotified</th><th>Last Alarm</th></tr></thead><tbody>${detailRows||'<tr><td colspan="9" class="amr-empty">ไม่มีรายชื่อสถานีที่ยืนยันได้</td></tr>'}</tbody></table></div></div>
-      <div class="amr-foot">Source: AMS rp_tank_alarmremark_his · tt 00–12 · server-side date filter · deduplicated by event ID</div>
+      <div class="table-wrap amr-detail-wrap"><table class="amr-table"><thead><tr><th>Site ID</th><th>Station</th><th>Status</th><th>Total Alarms</th><th>Remark Recorded</th><th>Auto</th><th>No Remark</th><th>Last Alarm</th></tr></thead><tbody>${detailRows||'<tr><td colspan="8" class="amr-empty">ไม่มีรายชื่อสถานีที่ยืนยันได้</td></tr>'}</tbody></table></div></div>
+      <div class="amr-foot">Remark Recorded = มี Remark (ไม่รวม Auto) · Auto = Remark เป็น Auto · No Remark = ไม่มี Remark ไม่ใช่หลักฐานว่าไม่ได้แจ้งลูกค้า<br>Source: AMS rp_tank_alarmremark_his · tt 00–12 · server-side date filter · deduplicated by event ID</div>
     </section>`;
 }
 
@@ -8134,8 +8139,8 @@ function exportAlarmMonthlyExcel(){
   const wb=XLSX.utils.book_new();
   const rows=alarmMonthlyBuildStationRows(r), coverage=alarmMonthlyStationCounts(r,rows);
   const overview=[
-    ['AMS '+alarmReportTitle(r)],['Customer',r.customerLabel],['AMS Account',r.customer],['Period',r.ym],['Generated',r.generated_at],[],
-    ['Metric','Value'],['Total Stations',s.total_stations||0],['Stations with Alarm',s.stations_with_alarm||0],['Stations No Alarm',coverage.noAlarm===null?'Unverified roster':coverage.noAlarm],['Incomplete stations',coverage.incomplete],['Roster verified',coverage.verified?'Yes':'No'],['Alarm Coverage %',s.alarm_coverage_pct||0],['Total Events',s.total_events||0],['Notified',s.remark_status?.notified||0],['Auto',s.remark_status?.auto||0],['Unnotified',s.remark_status?.unnotified||0]
+    ['AMS '+alarmReportTitle(r)],['Customer',r.customerLabel],['AMS Account',r.customer],['Period',r.ym],['Generated',r.generated_at],['Remark status definition','Remark Recorded = nonempty Remark excluding Auto; Auto = Auto Remark; No Remark = blank, not proof of notification failure'],[],
+    ['Metric','Value'],['Total Stations',s.total_stations||0],['Stations with Alarm',s.stations_with_alarm||0],['Stations No Alarm',coverage.noAlarm===null?'Unverified roster':coverage.noAlarm],['Incomplete stations',coverage.incomplete],['Roster verified',coverage.verified?'Yes':'No'],['Alarm Coverage %',s.alarm_coverage_pct||0],['Total Alarms',s.total_events||0],['Remark Recorded',s.remark_status?.notified||0],['Auto',s.remark_status?.auto||0],['No Remark',s.remark_status?.unnotified||0]
   ];
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(overview),'Summary');
   if(r.annual){
@@ -8146,7 +8151,7 @@ function exportAlarmMonthlyExcel(){
   }
   const typeRows=alarmMonthlyTypeRows(s).map(x=>({Order:x.order,Group:x.group,'Alarm Type':x.name,AA:x.aa,NN:x.nn,Events:x.events,Stations:x.station_count}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(typeRows.length?typeRows:[{'Alarm Type':'No data'}]),'Alarm Types');
-  const stationRows=rows.map(z=>({'Site ID':z.sta_id,'Station Name':z.sta_name,Status:z.status_label,Events:z.events,'Alarm Types':z.type_count,Notified:z.notified,Auto:z.auto,Unnotified:z.unnotified,'Last Alarm':z.last_alarm}));
+  const stationRows=rows.map(z=>({'Site ID':z.sta_id,'Station Name':z.sta_name,Status:z.status_label,'Total Alarms':z.events,'Remark Recorded':z.notified,Auto:z.auto,'No Remark':z.unnotified,'Last Alarm':z.last_alarm}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(stationRows.length?stationRows:[{'Site ID':'No data'}]),'Station Detail');
   const events=r.data.map(x=>({'Alarm Date':x.alarmdate,'Site ID':x.sta_id,'Station Name':x.sta_name,Tank:x.tanknum,'Tank Name':x.tankname,Product:x.product,Group:x.group,'Alarm Type':x.name,'Raw Alarm':x.alarmname_raw,AA:x.aa,NN:x.nn,'Remark Status':alarmMonthlyStatusText(x.remark_status),Remark:x.remark||'','Remark Date':x.remarkdate||'',UpdatedBy:x.updatedby||'',ID:x.id}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(events.length?events:[{'Alarm Date':'No data'}]),'Events');
@@ -8211,12 +8216,12 @@ function printAlarmMonthlyReport(){
 @media(max-width:650px){#dashboardPage .dashboard-hero-kpis{grid-template-columns:1fr!important;}}
 </style>
 </head><body><h1>${q(r.customerLabel)} — ${alarmReportTitle(r)}</h1><div class="sub">${q(alarmReportPeriodLabel(r))} · AMS Account: ${q(r.customer)} · Generated ${q(r.generated_at)}</div>
-  <div class="k"><div><span>Total Stations</span><b>${Number(s.total_stations||0)}</b></div><div><span>Stations with Alarm</span><b>${Number(s.stations_with_alarm||0)}</b></div><div><span>Total Events</span><b>${Number(s.total_events||0)}</b></div><div><span>Notified</span><b>${Number(s.remark_status?.notified||0)}</b></div><div><span>Auto</span><b>${Number(s.remark_status?.auto||0)}</b></div><div><span>Unnotified</span><b>${Number(s.remark_status?.unnotified||0)}</b></div></div>
+  <div class="k"><div><span>Total Stations</span><b>${Number(s.total_stations||0)}</b></div><div><span>Stations with Alarm</span><b>${Number(s.stations_with_alarm||0)}</b></div><div><span>Total Alarms</span><b>${Number(s.total_events||0)}</b></div><div><span>Remark Recorded</span><b>${Number(s.remark_status?.notified||0)}</b></div><div><span>Auto</span><b>${Number(s.remark_status?.auto||0)}</b></div><div><span>No Remark</span><b>${Number(s.remark_status?.unnotified||0)}</b></div></div>
   <h2>Alarm Summary by Type</h2><table><thead><tr><th>Alarm Type</th><th>Group</th><th>AA/NN</th><th>Events</th><th>Stations</th></tr></thead><tbody>${types.map(x=>`<tr><td>${q(x.name)}</td><td>${q(x.group)}</td><td>${q(x.aa)}/${q(x.nn)}</td><td class="num">${x.events}</td><td class="num">${x.station_count}</td></tr>`).join('')}</tbody></table>
   <h2>Top Problem Stations</h2><table><thead><tr><th>#</th><th>Site ID</th><th>Station</th><th>Events</th></tr></thead><tbody>${top.map((x,i)=>`<tr><td>${i+1}</td><td>${q(x.sta_id)}</td><td>${q(x.sta_name)}</td><td class="num">${x.events}</td></tr>`).join('')}</tbody></table>
   <h2>${r.annual?'Monthly Trend':'Daily Trend'}</h2><table><thead><tr><th>${r.annual?'Month':'Date'}</th><th>Events</th>${r.annual?'<th>Stations with Alarm</th><th>No Alarm</th><th>Incomplete</th>':''}</tr></thead><tbody>${trend.map(x=>`<tr><td>${q(x.ym||x.date)}</td><td class="num">${x.events}</td>${r.annual?`<td>${x.stations}</td><td>${x.noAlarm}</td><td>${x.incomplete}</td>`:''}</tr>`).join('')}</tbody></table>
   ${r.annual?`<h2>Monthly by Alarm Type</h2><table><thead><tr><th>Alarm Type</th>${AMR_MONTH_LABELS.map(x=>`<th>${x}</th>`).join('')}<th>Total</th></tr></thead><tbody>${types.map(t=>`<tr><td>${q(t.name)}</td>${AMR_MONTH_LABELS.map((_,i)=>`<td class="num">${r.months[i]?(r.months[i].typeCounts[alarmReportEventCode(t)]||0):'—'}</td>`).join('')}<td class="num">${t.events}</td></tr>`).join('')}</tbody></table><div class="sub">Station scope at report generation; future months shown as —.</div>`:''}
-  <h2>Station Detail</h2><div class="sub">No Alarm: ${coverage.noAlarm===null?'Unverified roster':coverage.noAlarm} · Incomplete: ${coverage.incomplete} ${coverage.verified?'':'· Update Local Client for full station roster'}</div><table><thead><tr><th>Site ID</th><th>Station</th><th>Status</th><th>Events</th><th>Types</th><th>Notified</th><th>Auto</th><th>Unnotified</th><th>Last Alarm</th></tr></thead><tbody>${stationRows.map(z=>`<tr><td>${q(z.sta_id)}</td><td>${q(z.sta_name)}</td><td>${q(z.status_label)}</td><td class="num">${z.events}</td><td class="num">${z.type_count}</td><td class="num">${z.notified}</td><td class="num">${z.auto}</td><td class="num">${z.unnotified}</td><td>${q(z.last_alarm)}</td></tr>`).join('')}</tbody></table><div class="foot">Source: AMS rp_tank_alarmremark_his · tt 00–12 · server-side date filter · deduplicated by event ID</div></body></html>`;
+  <h2>Station Detail</h2><div class="sub">No Alarm: ${coverage.noAlarm===null?'Unverified roster':coverage.noAlarm} · Incomplete: ${coverage.incomplete} ${coverage.verified?'':'· Update Local Client for full station roster'}</div><table><thead><tr><th>Site ID</th><th>Station</th><th>Status</th><th>Total Alarms</th><th>Remark Recorded</th><th>Auto</th><th>No Remark</th><th>Last Alarm</th></tr></thead><tbody>${stationRows.map(z=>`<tr><td>${q(z.sta_id)}</td><td>${q(z.sta_name)}</td><td>${q(z.status_label)}</td><td class="num">${z.events}</td><td class="num">${z.notified}</td><td class="num">${z.auto}</td><td class="num">${z.unnotified}</td><td>${q(z.last_alarm)}</td></tr>`).join('')}</tbody></table><div class="foot">Remark Recorded = มี Remark (ไม่รวม Auto) · Auto = Remark เป็น Auto · No Remark = ไม่มี Remark ไม่ใช่หลักฐานว่าไม่ได้แจ้งลูกค้า<br>Source: AMS rp_tank_alarmremark_his · tt 00–12 · server-side date filter · deduplicated by event ID</div></body></html>`;
   const w=window.open('','_blank'); if(!w)return alert('Browser บล็อก Pop-up กรุณาอนุญาต Pop-up ก่อน'); w.document.write(html); w.document.close(); setTimeout(()=>{w.focus();w.print();},350);
 }
 
