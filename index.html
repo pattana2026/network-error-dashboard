@@ -2239,7 +2239,7 @@ html:not(.ams-authenticated) #variancePage{display:none!important}
           <div class="ops-table-wrap"><table class="ops-table"><thead><tr><th>#</th><th>Station</th><th>Error</th><th>Last Error</th><th>Status</th></tr></thead><tbody id="opsTopErrorBody"><tr><td colspan="5" class="ops-empty">กำลังประมวลผล Error History</td></tr></tbody></table></div>
         </div>
         <div class="ops-box escalation-box">
-          <div class="ops-box-head"><div><b>🚨 Escalation · Network Error &gt;3 Days</b><div class="ops-box-note">เฉพาะสถานีค้างเกิน 3 วัน · ตรวจ Remark/Workflow ก่อนส่ง Email Escalation</div></div><span class="esc-count" id="opsEscCount">0</span></div>
+          <div class="ops-box-head"><div><b>🚨 Escalation · Network Error &gt;3 Days</b><div class="ops-box-note">เฉพาะสถานีค้างเกิน 3 วัน · ตรวจ Remark/Workflow ก่อนส่ง Email Escalation</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="dashboard-remote-btn" onclick="openStationHoldList()" id="holdListBtn">⏸ On Hold</button><span class="esc-count" id="opsEscCount">—</span></div></div>
           <div class="ops-table-wrap"><table class="ops-table"><thead><tr><th>Priority</th><th>Station</th><th>Age</th><th>Remark</th><th>Workflow</th><th>Action</th></tr></thead><tbody id="opsEscBody"><tr><td colspan="6" class="ops-empty">กำลังประมวลผล Escalation</td></tr></tbody></table></div>
         </div>
       </div>
@@ -3134,13 +3134,13 @@ function getFiltered(){
       const sub=kpiFilter.split('-')[1];
       if(sub==='today')return r.ageLabel==='today';
       if(sub==='13')return r.ageLabel==='days13';
-      if(sub==='crisis')return r.ageLabel==='crisis';
+      if(sub==='crisis')return r.ageLabel==='crisis'&&holdActionable(r.siteId);
       if(sub==='remarked')return r.status!=='resolved' && Boolean(String(r.note||'').trim());
       if(sub==='unremarked')return r.status!=='resolved' && !String(r.note||'').trim();
       if(sub==='recovery'||sub==='pending'){
         const recovery=recoveryStore();
         const inWorkflow=Object.keys(recovery||{}).some(k=>k===String(r.siteId)+'::network');
-        return r.status!=='resolved' && (sub==='recovery'?inWorkflow:!inWorkflow&&!String(r.note||'').trim());
+        return r.status!=='resolved' && holdActionable(r.siteId) && (sub==='recovery'?inWorkflow:!inWorkflow&&!String(r.note||'').trim());
       }
     }
     if(!searchQuery)return true;
@@ -3156,20 +3156,122 @@ function updateNetworkOperations(){
   const totalAuto=masterIds.size;
   const today=active.filter(r=>r.ageLabel==='today').length;
   const d13=active.filter(r=>r.ageLabel==='days13').length;
-  const crisis=active.filter(r=>r.ageLabel==='crisis').length;
+  const crisis=holdReady()?active.filter(r=>r.ageLabel==='crisis'&&holdActionable(r.siteId)).length:'—';
   const remarked=active.filter(r=>String(r.note||'').trim().length>0).length;
   const noRemark=active.length-remarked;
   const recovery=recoveryStore();
   const workflowIds=new Set();
   Object.keys(recovery||{}).forEach(k=>{const p=k.lastIndexOf('::');if(p>0&&k.slice(p+2)==='network')workflowIds.add(k.slice(0,p));});
-  const recoveryActive=active.filter(r=>workflowIds.has(String(r.siteId))).length;
-  const pending=active.filter(r=>!String(r.note||'').trim()&&!workflowIds.has(String(r.siteId))).length; // ไม่มี Remark และยังไม่เข้า workflow
+  const recoveryActive=holdReady()?active.filter(r=>holdActionable(r.siteId)&&workflowIds.has(String(r.siteId))).length:'—';
+  const pending=holdReady()?active.filter(r=>holdActionable(r.siteId)&&!String(r.note||'').trim()&&!workflowIds.has(String(r.siteId))).length:'—'; // ไม่มี Remark และยังไม่เข้า workflow
   const rate=totalAuto?Math.max(0,((totalAuto-active.length)/totalAuto)*100):0;
   setEl('noTotalAuto',totalAuto); setEl('noActiveNetwork',active.length); setEl('noNewToday',today);
   setEl('noDays13',d13); setEl('noCrisis',crisis); setEl('noRemarked',remarked); setEl('noNoRemark',noRemark);
   setEl('noRecovery',recoveryActive); setEl('noPendingAction',pending); setEl('noErrorFreeRate',rate.toFixed(1)+'%');
   const stamp=document.getElementById('netOpsStamp'); if(stamp) stamp.textContent='LIVE · '+new Date().toLocaleTimeString('th-TH',{hour12:false});
 }
+// Station On Hold V1 - centrally persisted, never inferred from Remark or browser storage.
+const STATION_HOLD_REASONS={RENOVATION:'ปิดปรับปรุง',INSTALLATION:'ติดตั้งยังไม่เรียบร้อย',COMMISSIONING:'รอ Commissioning / ส่งมอบ',TEMP_CLOSED:'ปิดให้บริการชั่วคราว',OTHER_APPROVED:'อื่น ๆ (ได้รับอนุมัติ)'};
+let stationHoldMap=new Map(), stationHoldToken=null, stationHoldAt=0, stationHoldReadSerial=0;
+function holdToday(){return new Date(Date.now()+7*3600000).toISOString().slice(0,10);}
+function holdReady(){return !!AMS_AUTH_TOKEN&&stationHoldToken===AMS_AUTH_TOKEN&&stationHoldAt>0&&Date.now()-stationHoldAt<120000;}
+function holdRow(site){return holdReady()?stationHoldMap.get(String(site)):null;}
+function isStationHeld(site){return holdRow(site)?.active===1;}
+function holdActionable(site){return holdReady()&&!isStationHeld(site);}
+function holdCanEdit(){return ['supervisor','admin'].includes(AMS_AUTH_USER?.role)&&amsAllowed('network_error','can_operate');}
+function holdBadge(site){
+ const h=holdRow(site);
+ if(h?.active!==1)return '';
+ return `<span class="ops-badge warn" style="display:inline-block;margin:3px 0;white-space:normal">⏸ ON HOLD · ${escapeHtml(STATION_HOLD_REASONS[h.reason]||h.reason)} · ${h.review_date<=holdToday()?'ถึงกำหนดทบทวน: ':'ทบทวน: '}${escapeHtml(h.review_date)}</span>`;
+}
+async function holdApi(path='',body){
+ const token=AMS_AUTH_TOKEN;if(!token)throw Error('กรุณาเข้าสู่ระบบ');
+ const r=await fetch(AMS_AUTH_API+'/station-holds'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000)});
+ const j=await r.json();if(token!==AMS_AUTH_TOKEN)throw Error('Session changed');
+ if(!r.ok||!j.ok||j.hold_schema!==1)throw Error(j.error||'Hold API unavailable');
+ return j;
+}
+function holdRepaint(){
+ // Do not replace an editable Remark while a team member is typing.
+ if(document.activeElement?.isContentEditable){updateKPI();updateNetworkOperations();renderOpsEscalation();return;}
+ if(typeof renderAll==='function')renderAll();
+ if(typeof currentPage2!=='undefined'&&currentPage2==='analysis')renderAnalysis();
+}
+async function holdRefresh(repaint=true){
+ const token=AMS_AUTH_TOKEN,id=++stationHoldReadSerial;
+ if(!token||!amsAllowed('network_error'))return false;
+ const wasReady=holdReady();
+ try{
+  const j=await holdApi();
+  if(id!==stationHoldReadSerial||token!==AMS_AUTH_TOKEN)return false;
+  if(!Array.isArray(j.holds)||j.holds.some(h=>!h||!/^[A-Za-z0-9_-]{1,40}$/.test(h.site_id)||![0,1].includes(h.active)||!Number.isSafeInteger(h.seq)))throw Error('Invalid Hold response');
+  const changed=JSON.stringify([...stationHoldMap.values()])!==JSON.stringify(j.holds);
+  stationHoldMap=new Map(j.holds.map(h=>[h.site_id,h])); stationHoldToken=token; stationHoldAt=Date.now();
+  if(repaint&&(changed||!wasReady))holdRepaint();return true;
+ }catch(e){
+  if(id===stationHoldReadSerial&&token===AMS_AUTH_TOKEN){stationHoldAt=0;if(repaint&&wasReady)holdRepaint();}
+  return false;
+ }
+}
+setInterval(()=>{if(AMS_AUTH_TOKEN&&document.visibilityState!=='hidden')void holdRefresh();},60000);
+document.addEventListener('visibilitychange',()=>{if(AMS_AUTH_TOKEN&&document.visibilityState==='visible')void holdRefresh();});
+function holdClear(){++stationHoldReadSerial;stationHoldMap.clear();stationHoldAt=0;stationHoldToken=null;document.getElementById('stationHoldDialog')?.remove();}
+function holdClose(){document.getElementById('stationHoldDialog')?.remove();}
+function holdDialog(title){
+ holdClose();const dialog=document.createElement('div');dialog.id='stationHoldDialog';
+ dialog.style.cssText='position:fixed;inset:0;z-index:100005;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px';
+ dialog.innerHTML='<section role="dialog" aria-modal="true" style="width:min(780px,96vw);max-height:88vh;overflow:auto;background:white;color:#17243a;padding:22px;border-radius:16px;box-shadow:0 16px 50px #0004"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3 id="holdTitle"></h3><button type="button" class="modal-cancel" id="holdCloseBtn">ปิด</button></div><div id="holdContent" style="margin-top:15px"></div></section>';
+ document.body.append(dialog); dialog.querySelector('#holdTitle').textContent=title;dialog.querySelector('#holdCloseBtn').onclick=holdClose;
+ return dialog.querySelector('#holdContent');
+}
+async function openStationHoldList(){
+ const content=holdDialog('Station On Hold');content.textContent='กำลังโหลดสถานะกลาง…';
+ const ok=await holdRefresh();if(!content.isConnected)return;
+ if(!ok){content.textContent='ไม่สามารถตรวจสอบสถานะกลางได้ กรุณาลองใหม่';return;}
+ const rows=[...stationHoldMap.values()].filter(h=>h.active===1).sort((a,b)=>a.review_date.localeCompare(b.review_date));
+ content.innerHTML=`<div style="margin-bottom:12px">พักงาน <b>${rows.length}</b> สถานี · ถึงกำหนดทบทวน <b>${rows.filter(h=>h.review_date<=holdToday()).length}</b> สถานี<br><small>ยังตรวจสอบ Network / Closeday ตามปกติ · ไม่ปลด Hold อัตโนมัติ</small></div><div style="overflow:auto"><table class="ops-table"><thead><tr><th>Station</th><th>สาเหตุ / ผู้ติดตาม</th><th>ทบทวน</th><th>จัดการ</th></tr></thead><tbody id="holdRows"></tbody></table></div>`;
+ const tbody=content.querySelector('#holdRows');
+ if(!rows.length){tbody.innerHTML='<tr><td colspan="4">ไม่มีสถานี On Hold</td></tr>';return;}
+ for(const h of rows){
+  const raw=getStationMasterRecord(h.site_id)||{},tr=document.createElement('tr');
+  tr.innerHTML=`<td><b>${escapeHtml(h.site_id)}</b><br>${escapeHtml(raw['ชื่อ']||raw.site_name||'')}</td><td>${escapeHtml(STATION_HOLD_REASONS[h.reason]||h.reason)}<br>${escapeHtml(h.owner)}<br><small>${escapeHtml(h.note)}</small></td><td>${escapeHtml(h.review_date)}${h.review_date<=holdToday()?' · ถึงกำหนด':''}</td><td></td>`;
+  const b=document.createElement('button');b.className='dashboard-remote-btn';b.textContent=holdCanEdit()?'จัดการ':'ดูรายละเอียด';b.onclick=()=>openStationHold(h.site_id,true);tr.lastElementChild.append(b);tbody.append(tr);
+ }
+}
+async function openStationHold(site,fromList=false){
+ const sid=String(site);if(!/^[A-Za-z0-9_-]{1,40}$/.test(sid))return;
+ closeStationTools();
+ const content=holdDialog('Station On Hold · '+sid);content.textContent='กำลังโหลดสถานะกลาง…';
+ if(!await holdRefresh()||!content.isConnected){content.textContent='ไม่สามารถตรวจสอบสถานะกลางได้';return;}
+ const h=holdRow(sid),active=h?.active===1,can=holdCanEdit(),raw=getStationMasterRecord(sid)||{};
+ content.innerHTML=`<div style="margin-bottom:12px"><b>${escapeHtml(raw['ชื่อ']||raw.site_name||'')}</b><div style="margin:8px 0">${active?holdBadge(sid):'สถานะ: ไม่ได้พักงาน'}</div>${active?`<div>ผู้ติดตาม: ${escapeHtml(h.owner)} · บันทึกโดย ${escapeHtml(h.actor)}<br>${escapeHtml(h.note)}</div>`:''}<small>สถานะ Error จริงยังคงเดิม · ใช้เฉพาะ Network / Closeday</small></div>
+ ${can?`<form id="holdForm" style="display:grid;gap:10px"><label>สาเหตุ <select id="holdReason" required style="width:100%;padding:8px">${Object.entries(STATION_HOLD_REASONS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>ผู้รับผิดชอบติดตาม <input id="holdOwner" maxlength="100" required style="width:100%;padding:8px"></label><label>วันทบทวน <input type="date" id="holdDate" required min="${holdToday()}" style="width:100%;padding:8px"></label><label>หมายเหตุ / เหตุผลที่พักหรือปลด Hold <textarea id="holdNote" maxlength="500" required rows="3" style="width:100%;padding:8px;resize:vertical"></textarea></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="modal-confirm">${active?'อัปเดต Hold':'พักงาน (On Hold)'}</button>${active?'<button type="button" id="holdRelease" class="modal-cancel">ปลด Hold / กลับเข้าคิว</button>':''}</div></form>`:'<p>เฉพาะ Admin / Supervisor ที่มีสิทธิ์ดำเนินการ จึงแก้ไขสถานะได้</p>'}
+ <div id="holdResult" role="status" style="color:#9a3412;margin-top:10px"></div><details style="margin-top:14px"><summary>ประวัติการเปลี่ยนสถานะ</summary><div id="holdHistory">กำลังโหลด…</div></details>${fromList?'<button type="button" id="holdBack" class="modal-cancel" style="margin-top:12px">กลับรายการ On Hold</button>':''}`;
+ if(fromList)content.querySelector('#holdBack').onclick=openStationHoldList;
+ if(can){
+  const reason=content.querySelector('#holdReason'),owner=content.querySelector('#holdOwner'),date=content.querySelector('#holdDate'),note=content.querySelector('#holdNote'),form=content.querySelector('#holdForm'),msg=content.querySelector('#holdResult');
+  if(active){reason.value=h.reason;owner.value=h.owner;date.value=h.review_date;}else{owner.value=AMS_AUTH_USER?.display_name||AMS_AUTH_USER?.username||'';date.value=holdToday();}
+  let busy=false;
+  const save=async action=>{
+   if(busy)return;
+   if(!note.value.trim()){msg.textContent='กรุณาระบุเหตุผล';note.focus();return;}
+   if(action==='release'&&!confirm('ยืนยันปลด Hold? สถานีจะกลับเข้าคิวตามสถานะ Error จริง'))return;
+   busy=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);msg.textContent='กำลังบันทึก…';
+   try{
+    await holdApi('',{site_id:sid,action,expected_seq:h?.seq||0,reason:reason.value,owner:owner.value,review_date:date.value,note:note.value});
+    if(await holdRefresh()){holdClose();showInfoToast('บันทึก Station On Hold สำเร็จ',sid+' · สถานะกลางอัปเดตแล้ว');if(fromList)void openStationHoldList();}
+    else{msg.textContent='บันทึกแล้ว แต่ยังยืนยันสถานะล่าสุดไม่ได้ โปรดปิดและเปิดใหม่';}
+   }catch(e){msg.textContent=e.message+' · กรุณาปิดและเปิดใหม่หากข้อมูลเปลี่ยน';void holdRefresh();}
+   finally{busy=false;form.querySelectorAll('button').forEach(b=>b.disabled=false);}
+  };
+  form.onsubmit=e=>{e.preventDefault();void save(active?'update':'hold');};
+  const release=content.querySelector('#holdRelease');if(release)release.onclick=()=>save('release');
+ }
+ try{const j=await holdApi('?history=1&site_id='+encodeURIComponent(sid));const target=content.querySelector('#holdHistory');
+  target.innerHTML=j.holds.length?j.holds.map(x=>`<div style="padding:6px;border-bottom:1px solid #e2e8f0"><b>${escapeHtml(x.action)}</b> · ${escapeHtml(x.actor)} · ${escapeHtml(formatAuditTime(x.saved_at))}<br>${escapeHtml(x.note)} · ทบทวน ${escapeHtml(x.review_date)}</div>`).join(''):'ยังไม่มีประวัติ';
+ }catch(e){content.querySelector('#holdHistory').textContent='โหลดประวัติไม่สำเร็จ';}
+}
+
 function renderAll(){updateKPI();updateNetworkOperations();renderTable();updateBars();updateRemarkAuditSummary();renderOperationsIntelligence();}
 
 function setEl(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
@@ -3177,7 +3279,7 @@ function setEl(id,v){const el=document.getElementById(id);if(el)el.textContent=v
 function updateKPI(){
   const active=displayData.filter(r=>r.status!=='resolved'&&r.networkError);
   const tot=active.length,tod=active.filter(r=>r.ageLabel==='today').length;
-  const d13=active.filter(r=>r.ageLabel==='days13').length,cris=active.filter(r=>r.ageLabel==='crisis').length;
+  const d13=active.filter(r=>r.ageLabel==='days13').length,cris=holdReady()?active.filter(r=>r.ageLabel==='crisis'&&holdActionable(r.siteId)).length:'—';
   const res=displayData.filter(r=>r.status==='resolved').length;
   const cls=displayData.filter(r=>r.status!=='resolved'&&r.closedayError).length;
   const masterRows=(AUTO_MASTER_DATA||[]).filter(r=>String(r?.['รหัสสถานี']||r?.['Station ID']||r?.site_id||r?.sta_id||'').trim());
@@ -3201,18 +3303,19 @@ function updateKPI(){
   const recovery=recoveryStore();
   const workflowIds=new Set();
   Object.keys(recovery||{}).forEach(k=>{const p=k.lastIndexOf('::');if(p>0&&k.slice(p+2)==='network')workflowIds.add(k.slice(0,p));});
-  const recoveryActive=active.filter(r=>workflowIds.has(String(r.siteId))).length;
-  const pending=active.filter(r=>!String(r.note||'').trim()&&!workflowIds.has(String(r.siteId))).length;
+  const recoveryActive=holdReady()?active.filter(r=>holdActionable(r.siteId)&&workflowIds.has(String(r.siteId))).length:'—';
+  const pending=holdReady()?active.filter(r=>holdActionable(r.siteId)&&!String(r.note||'').trim()&&!workflowIds.has(String(r.siteId))).length:'—';
   const rate=totalAuto?Math.max(0,((totalAuto-tot)/totalAuto)*100):0;
 
   const grid=document.getElementById('kpiGrid');
   if(grid){
     grid.innerHTML=
       kpiCard('blue','🏢 AUTO ทั้งหมด',totalAuto,'ฐานสถานีที่ติดตามทั้งหมด','master-all')+
-      kpiCard('red','📡 Network Error',tot,'สถานีที่ต้องดำเนินการ','network-all')+
+      kpiCard('red','📡 Network Error',tot,'รวมสถานี On Hold','network-all')+
+      kpiCard('amber','⏸ On Hold',holdReady()?[...stationHoldMap.values()].filter(h=>h.active===1).length:'—',holdReady()?'รวมทุกสถานีที่พักงาน':'ยังไม่ทราบสถานะกลาง',null)+
       kpiCard('amber','⚡ เกิดใหม่วันนี้',tod,'งานใหม่ที่ต้องตรวจสอบ','network-today')+
       kpiCard('orange','⏳ ค้าง 1–3 วัน',d13,'งานที่ต้องติดตามต่อ','network-13')+
-      kpiCard('crisis','🚨 เกิน 3 วัน',cris,'ต้อง Escalate / เร่งติดตาม','network-crisis')+
+      kpiCard('crisis','🚨 เกิน 3 วัน',cris,'ต้อง Escalate (ไม่รวม Hold)','network-crisis')+
       kpiCard('green','📝 มี Remark',remarked,tot?`${((remarked/tot)*100).toFixed(1)}% ของ Network Error`:'0% ของ Network Error','network-remarked')+
       kpiCard('amber','📌 ยังไม่มี Remark',noRemark,'ต้องบันทึกผลการตรวจสอบ','network-unremarked')+
       kpiCard('blue','🛠 อยู่ระหว่างดำเนินการ',recoveryActive,'Recovery / Investigation','network-recovery')+
@@ -3300,7 +3403,7 @@ function openStationTools(siteId,siteName,context,idx){
     if(r&&r.status!=='resolved') contextActions=`<div style="margin-top:16px"><div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:8px">Recovery / Operations</div><div class="station-actions" style="margin:0">${recoveryButtonsHtml(r).replace(/onclick="openRecoveryConfirm\(/g,'onclick="closeStationTools();openRecoveryConfirm(')}<button class="act-btn resolve" onclick="closeStationTools();openResolveModal(${r._idx})">✓ Resolve</button></div><div class="recovery-inline-state" style="margin-top:8px">${recoveryStateHtml(r,context==='closeday'?'closeday':'network')}</div></div>`;
   }
   closeStationTools();
-  const html=`<div id="stationToolsDialog" onclick="if(event.target===this)closeStationTools()" style="position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,.48);display:flex;align-items:center;justify-content:center;padding:20px"><div style="width:min(560px,96vw);max-height:88vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(15,23,42,.30);padding:20px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><div style="font-size:18px;font-weight:900;color:#12213f">🛠️ Station Tools</div><div style="margin-top:6px;font-size:13px;color:#334155;font-weight:800">${siteIdDisplayHtml(sid)} · ${esc(name||'—')}</div></div><button type="button" onclick="closeStationTools()" style="border:0;background:#f1f5f9;border-radius:8px;width:30px;height:30px;cursor:pointer;font-weight:900">×</button></div><div style="margin-top:14px;padding:12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:12px;line-height:1.7"><b>จังหวัด:</b> ${esc(province)}<br><b>Network:</b> ${netLabel}<br><b>ATG Model:</b> ${esc(cleanATGModelValue(raw?.['ATG Model']||raw?.atgmodel||'')||'—')}<br><b>Phone Profile:</b> ${esc(raw?.['โทร']||raw?.Phone||raw?.phone||'—')}<br><b>ID Link:</b> ${esc(raw?.['ID Link']||raw?.id_link||'—')}</div><div style="margin-top:16px"><div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:8px">Remote Support</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${remote}${phone}</div></div>${contextActions}<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="dashboard-remote-btn" onclick="copyStationProfile('${esc(sid).replace(/'/g,'&#39;')}')">📋 Copy</button></div></div></div>`;
+  const html=`<div id="stationToolsDialog" onclick="if(event.target===this)closeStationTools()" style="position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,.48);display:flex;align-items:center;justify-content:center;padding:20px"><div style="width:min(560px,96vw);max-height:88vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(15,23,42,.30);padding:20px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><div style="font-size:18px;font-weight:900;color:#12213f">🛠️ Station Tools</div><div style="margin-top:6px;font-size:13px;color:#334155;font-weight:800">${siteIdDisplayHtml(sid)} · ${esc(name||'—')}</div></div><button type="button" onclick="closeStationTools()" style="border:0;background:#f1f5f9;border-radius:8px;width:30px;height:30px;cursor:pointer;font-weight:900">×</button></div><div style="margin-top:14px;padding:12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:12px;line-height:1.7"><b>จังหวัด:</b> ${esc(province)}<br><b>Network:</b> ${netLabel}<br><b>ATG Model:</b> ${esc(cleanATGModelValue(raw?.['ATG Model']||raw?.atgmodel||'')||'—')}<br><b>Phone Profile:</b> ${esc(raw?.['โทร']||raw?.Phone||raw?.phone||'—')}<br><b>ID Link:</b> ${esc(raw?.['ID Link']||raw?.id_link||'—')}</div><div style="margin-top:16px"><div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:8px">Remote Support</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${remote}${phone}</div></div>${contextActions}${amsAllowed('network_error')?holdBadge(sid)+`<div style="margin-top:10px"><button type="button" class="dashboard-remote-btn" onclick="openStationHold(decodeURIComponent('${encodeURIComponent(sid).replace(/'/g,'%27')}'))">⏸ Station On Hold</button></div>`:''}<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="dashboard-remote-btn" onclick="copyStationProfile('${esc(sid).replace(/'/g,'&#39;')}')">📋 Copy</button></div></div></div>`;
   document.body.insertAdjacentHTML('beforeend',html);
 }
 function copyStationProfile(siteId){
@@ -3575,7 +3678,7 @@ function renderTable(){
       <td class="mid v15-top"><span style="font-size:12px;color:var(--text-muted)">${escapeHtml(r.province||'—')}</span></td>
       <td class="mid v15-top"><span class="timestamp">${tsCell}</span></td>
       ${!isResolved?`<td class="mid v15-top">${durHtml}</td>`:''}
-      <td class="mid v15-top">${statusHtml}</td>
+      <td class="mid v15-top">${statusHtml}${holdBadge(r.siteId)}</td>
     </tr>`;
   }).join('');
 
@@ -3753,6 +3856,7 @@ function dismissRecoveryState(ev,siteId,kind){
 
 function recoveryButtonsHtml(r){
   if(r.status==='resolved') return '';
+  if(!holdActionable(r.siteId))return isStationHeld(r.siteId)?holdBadge(r.siteId):'<span class="ops-badge warn">ไม่ทราบสถานะ Hold · งด Recovery</span>';
   const kind=currentTab==='closeday'?'closeday':'network';
   const st=latestRecoveryState(r.siteId,kind);
   // Once Remote Recovery is exhausted, move the station into Team Investigation.
@@ -3779,6 +3883,7 @@ function openRecoveryConfirm(idx,action,kind){
   const r=displayData.find(x=>x._idx===idx);
   const def=RECOVERY_COMMANDS[action];
   if(!r||!def) return;
+  if(!holdActionable(r.siteId))return showInfoToast('งด Recovery','สถานี On Hold หรือยังไม่ทราบสถานะกลาง');
   RECOVERY_TARGET={idx,siteId:r.siteId,siteName:r.siteName,action,kind,cmd:def.cmd,label:def.label};
   const modal=document.getElementById('recoveryConfirmModal');
   document.getElementById('recoveryConfirmSite').textContent=`${r.siteId} · ${r.siteName}`;
@@ -3799,6 +3904,7 @@ function closeRecoveryConfirm(){
 async function executeRecoveryCommand(){
   const t=RECOVERY_TARGET;
   if(!t) return;
+  if(!await holdRefresh(false)||!holdActionable(t.siteId)||t!==RECOVERY_TARGET){closeRecoveryConfirm();holdRepaint();return showInfoToast('งด Recovery','สถานี On Hold หรือยังไม่ทราบสถานะกลาง');}
   const btn=document.getElementById('recoveryConfirmBtn');
   if(btn){btn.disabled=true;btn.textContent='กำลังส่งคำสั่ง...';}
   const keyKind=t.kind;
@@ -4644,9 +4750,9 @@ function renderAnalysis(){
   renderProvinceCoordinates(active);
   renderTopSites();
   renderCrisisTable(crisis);
-  renderActionGuidance(active,crisis);
+  renderActionGuidance(active.filter(r=>holdActionable(r.siteId)),crisis.filter(r=>holdActionable(r.siteId)));
   renderExecutiveInsights(active,crisis);
-  renderDiagnosticPlaybook(active);
+  renderDiagnosticPlaybook(active.filter(r=>holdActionable(r.siteId)));
 }
 
 
@@ -4675,7 +4781,7 @@ function renderExecutiveInsights(active,crisis){
 
   setEl('execFocus', crisis.length ? `${crisis.length} สถานี` : 'ไม่มี Crisis');
   setEl('execFocusDetail', crisis.length
-    ? `ค้างเกิน 3 วัน ${pct(crisis.length,active.length)}% · สูงสุด ${Math.floor(oldest?.ageDays||0)} วัน`
+    ? `ค้างเกิน 3 วัน (รวม Hold) ${pct(crisis.length,active.length)}% · สูงสุด ${Math.floor(oldest?.ageDays||0)} วัน`
     : 'ยังไม่มีสถานีค้างเกิน 3 วัน');
 
   setEl('execProvince', topP[0]);
@@ -4701,15 +4807,16 @@ function renderExecutiveInsights(active,crisis){
 
   const topProblem=countByField(active,r=>r.problemGroup||extractProblem(r.siteName,r.note))[0]||['ไม่ระบุ',0];
   const narrative = active.length
-    ? `ขณะนี้มี Network Error ${active.length} สถานี โดย ${crisis.length} สถานีค้างเกิน 3 วัน (${pct(crisis.length,active.length)}%). จุดกระจุกตัวสูงสุดคือ ${topP[0]} ${topP[1]} สถานี, ATG Model ที่พบมากสุดคือ ${topM[0]} ${topM[1]} สถานี และกลุ่มปัญหาหลักคือ “${topProblem[0]}” ${topProblem[1]} สถานี. Remark coverage อยู่ที่ ${coverage}% จึง${coverage<90?'ยังมีช่องว่างของข้อมูลติดตามงานที่ควรปิดทันที':'มีข้อมูลเพียงพอสำหรับจัดลำดับการแก้ไขได้ดี'}.`
+    ? `ขณะนี้มี Network Error ${active.length} สถานี โดย ${crisis.length} สถานีค้างเกิน 3 วัน (รวม Hold) (${pct(crisis.length,active.length)}%). จุดกระจุกตัวสูงสุดคือ ${topP[0]} ${topP[1]} สถานี, ATG Model ที่พบมากสุดคือ ${topM[0]} ${topM[1]} สถานี และกลุ่มปัญหาหลักคือ “${topProblem[0]}” ${topProblem[1]} สถานี. Remark coverage อยู่ที่ ${coverage}% จึง${coverage<90?'ยังมีช่องว่างของข้อมูลติดตามงานที่ควรปิดทันที':'มีข้อมูลเพียงพอสำหรับจัดลำดับการแก้ไขได้ดี'}.`
     : 'ไม่มี Network Error ที่ Active ในขณะนี้';
   setEl('execNarrative',narrative);
 }
 
 function renderActionGuidance(active,crisis){
   const el=document.getElementById('analysisGuidance'); if(!el)return;
+  if(!holdReady()){el.textContent='ยังไม่ทราบสถานะ Hold · งดจัดลำดับงาน';return;}
   const noRemark=active.filter(r=>!String(r.note||'').trim());
-  const repeat=(ERROR_HISTORY||[]).filter(h=>h.active && Number(h.total||0)>=3)
+  const repeat=(ERROR_HISTORY||[]).filter(h=>h.active && Number(h.total||0)>=3 && holdActionable(h.site_id))
     .sort((a,b)=>Number(b.total||0)-Number(a.total||0));
   const provinces=countByField(active,r=>r.province);
   const topP=provinces[0]||['—',0];
@@ -4749,6 +4856,7 @@ function renderActionGuidance(active,crisis){
 
 function renderDiagnosticPlaybook(active){
   const el=document.getElementById('diagnosticPlaybook'); if(!el)return;
+  if(!holdReady()){el.textContent='ยังไม่ทราบสถานะ Hold · งดเสนอแผนดำเนินการ';return;}
   const grouped={};
   active.forEach(r=>{
     const k=r.problemGroup||extractProblem(r.siteName,r.note)||'ไม่ระบุ/อื่นๆ';
@@ -5175,8 +5283,8 @@ function renderOpsTopErrors(){
  const activeIds=new Set(opsCurrentNetworkRows().map(r=>String(r.siteId))),hist=Array.isArray(ERROR_HISTORY)?ERROR_HISTORY:[],rows=hist.map(h=>({...h,_count:opsHistoryCount(h)})).filter(h=>h._count>0).sort((a,b)=>b._count-a._count||String(a.site_id).localeCompare(String(b.site_id))).slice(0,15),body=document.getElementById('opsTopErrorBody');
  if(body)body.innerHTML=rows.length?rows.map((h,i)=>`<tr><td class="ops-num">${i+1}</td><td><span class="ops-site">${escapeHtml(String(h.site_id||''))}</span><br><span class="ops-muted">${escapeHtml(String(h.site_name||'').slice(0,42))}</span></td><td class="ops-num">${h._count}</td><td>${escapeHtml(String(h.last_start||'—'))}</td><td><span class="ops-badge ${activeIds.has(String(h.site_id))?'danger':'good'}">${activeIds.has(String(h.site_id))?'ERROR':'ONLINE'}</span></td></tr>`).join(''):'<tr><td colspan="5" class="ops-empty">ไม่มี Error History ในช่วงเวลานี้</td></tr>';
 }
-function opsEscalationMail(siteId){const r=opsCurrentNetworkRows().find(x=>String(x.siteId)===String(siteId));if(!r)return;const subject=`[ESCALATION] Network Error >3 Days - ${r.siteId}`,who=(typeof MODULE_ACCESS==='object'&&MODULE_ACCESS)?(MODULE_ACCESS.username||'-'):'-',body=[`Station ID: ${r.siteId}`,`Station: ${r.siteName}`,`Province: ${r.province||'-'}`,`Aging: ${fmtAge(r.ageDays)}`,`Remark: ${r.note||'ยังไม่มี Remark'}`,`Status: Network Error >3 Days`,`Requested by: ${who}`].join('\n');window.location.href=`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;}
-function renderOpsEscalation(){const rows=opsCurrentNetworkRows().filter(r=>Number(r.ageDays||0)>3).sort((a,b)=>Number(b.ageDays||0)-Number(a.ageDays||0)),cnt=document.getElementById('opsEscCount');if(cnt)cnt.textContent=rows.length;const body=document.getElementById('opsEscBody');if(body)body.innerHTML=rows.length?rows.map(r=>{const st=opsWorkflowState(r),remark=String(r.note||'').trim();return `<tr><td><span class="ops-badge danger">P1</span></td><td><span class="ops-site">${escapeHtml(r.siteId)}</span><br>${escapeHtml(String(r.siteName||'').slice(0,55))}</td><td><b>${escapeHtml(fmtAge(r.ageDays))}</b></td><td>${remark?'<span class="ops-badge good">มี Remark</span>':'<span class="ops-badge warn">ไม่มี Remark</span>'}</td><td>${st?`<span class="ops-badge">${escapeHtml(st.next_step||st.status||'In Workflow')}</span>`:'<span class="ops-badge warn">ยังไม่เข้า Workflow</span>'}</td><td><button class="esc-mail" onclick="opsEscalationMail('${escapeHtml(r.siteId)}')">✉ Escalate Email</button></td></tr>`}).join(''):'<tr><td colspan="6" class="ops-empty">ไม่มี Network Error ค้างเกิน 3 วัน</td></tr>';}
+async function opsEscalationMail(siteId){if(!await holdRefresh(false)||!holdActionable(siteId)){holdRepaint();return showInfoToast('งด Escalation','สถานี On Hold หรือยังไม่ทราบสถานะกลาง');}const r=opsCurrentNetworkRows().find(x=>String(x.siteId)===String(siteId));if(!r)return;const subject=`[ESCALATION] Network Error >3 Days - ${r.siteId}`,who=(typeof MODULE_ACCESS==='object'&&MODULE_ACCESS)?(MODULE_ACCESS.username||'-'):'-',body=[`Station ID: ${r.siteId}`,`Station: ${r.siteName}`,`Province: ${r.province||'-'}`,`Aging: ${fmtAge(r.ageDays)}`,`Remark: ${r.note||'ยังไม่มี Remark'}`,`Status: Network Error >3 Days`,`Requested by: ${who}`].join('\n');window.location.href=`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;}
+function renderOpsEscalation(){const btn=document.getElementById('holdListBtn');if(btn)btn.textContent=holdReady()?'⏸ On Hold ('+[...stationHoldMap.values()].filter(h=>h.active===1).length+')':'⏸ On Hold (รอตรวจสอบ)';if(!holdReady()){setEl('opsEscCount','—');const b=document.getElementById('opsEscBody');if(b)b.innerHTML='<tr><td colspan="6">ยังไม่ทราบสถานะ Hold · งดแสดงรายการ Escalation</td></tr>';return;}const rows=opsCurrentNetworkRows().filter(r=>Number(r.ageDays||0)>3&&holdActionable(r.siteId)).sort((a,b)=>Number(b.ageDays||0)-Number(a.ageDays||0)),cnt=document.getElementById('opsEscCount');if(cnt)cnt.textContent=rows.length;const body=document.getElementById('opsEscBody');if(body)body.innerHTML=rows.length?rows.map(r=>{const st=opsWorkflowState(r),remark=String(r.note||'').trim();return `<tr><td><span class="ops-badge danger">P1</span></td><td><span class="ops-site">${escapeHtml(r.siteId)}</span><br>${escapeHtml(String(r.siteName||'').slice(0,55))}</td><td><b>${escapeHtml(fmtAge(r.ageDays))}</b></td><td>${remark?'<span class="ops-badge good">มี Remark</span>':'<span class="ops-badge warn">ไม่มี Remark</span>'}</td><td>${st?`<span class="ops-badge">${escapeHtml(st.next_step||st.status||'In Workflow')}</span>`:'<span class="ops-badge warn">ยังไม่เข้า Workflow</span>'}</td><td><button class="esc-mail" onclick="opsEscalationMail('${escapeHtml(r.siteId)}')">✉ Escalate Email</button></td></tr>`}).join(''):'<tr><td colspan="6" class="ops-empty">ไม่มี Network Error ค้างเกิน 3 วัน</td></tr>';}
 function renderOperationsIntelligence(){try{renderOpsTeam();renderOpsTopErrors();renderOpsEscalation();}catch(e){console.warn('Operations Intelligence:',e);}}
 
 
@@ -5534,7 +5642,8 @@ function renderHistory(){
 
 
 // ══ SEND EMAIL VIA OUTLOOK (mailto) ══
-function sendEmailOutlook(){
+async function sendEmailOutlook(){
+  if(!await holdRefresh(false)){alert('ยังไม่ทราบสถานะ Hold กลาง กรุณาลองใหม่ก่อนสร้างรายงาน');return;}
   // Management report: current AMS status + evidence-backed central audit + available history.
   const rows=Array.isArray(displayData)?displayData:[];
   if(!rows.length){alert('ยังไม่มีข้อมูล AMS ล่าสุด กรุณารีโหลดข้อมูลก่อนเปิด Email');return;}
@@ -5544,8 +5653,8 @@ function sendEmailOutlook(){
   const timeStr=now.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
   const stamp=now.getFullYear()+String(now.getMonth()+1).padStart(2,'0')+String(now.getDate()).padStart(2,'0');
   const active=rows.filter(r=>r&&r.status!=='resolved'&&r.networkError);
-  const overdue=active.filter(r=>Number(r.ageDays||0)>3).sort((a,b)=>Number(b.ageDays||0)-Number(a.ageDays||0));
-  const noRemark=active.filter(r=>!String(r.note||'').trim());
+  const overdue=active.filter(r=>Number(r.ageDays||0)>3&&holdActionable(r.siteId)).sort((a,b)=>Number(b.ageDays||0)-Number(a.ageDays||0));
+  const noRemark=active.filter(r=>holdActionable(r.siteId)&&!String(r.note||'').trim());
   const audit=Array.isArray(REMARK_AUDIT_REPORT?.events)?REMARK_AUDIT_REPORT.events:[];
   const todayEvents=audit.filter(e=>{const d=typeof opsParseDate==='function'?opsParseDate(e.saved_at||e.requested_at||e.received_at):new Date(e.saved_at);return d&&!Number.isNaN(d.getTime())&&d>=today&&d<=now;});
   const remarkEvents=todayEvents.filter(e=>String(e.event||'remark_save')==='remark_save');
@@ -5568,7 +5677,7 @@ function sendEmailOutlook(){
   const recommendation=r=>causeGuidance[classify(r)]||'ตรวจสอบสาเหตุและกำหนดมาตรการป้องกันเกิดซ้ำ';
   const summary=[
     ['วันที่รายงาน',dateStr+' '+timeStr],['แหล่งสถานะ','AMS Dashboard (ข้อมูลที่โหลดปัจจุบัน)'],
-    ['สถานี Network Error คงค้าง',active.length],['ค้างเกิน 3 วัน (เสนอ Escalate)',overdue.length],
+    ['สถานี Network Error คงค้าง (รวม Hold)',active.length],['Network Error On Hold',active.filter(r=>isStationHeld(r.siteId)).length],['ค้างเกิน 3 วัน (เสนอ Escalate)',overdue.length],
     ['ค้างโดยไม่มี Remark',noRemark.length],['สถานีเกิดซ้ำ >=3 ครั้ง ใน 30 วัน (ตามประวัติที่มี)',recurrent.length],
     ['กิจกรรมบันทึก Remark วันนี้ (Audit)',remarkEvents.length],['สถานีที่มีการบันทึก Remark วันนี้',auditStations.size],
     ['จำนวนผู้บันทึก Remark วันนี้',Object.keys(byUser).length],
@@ -5601,7 +5710,7 @@ function sendEmailOutlook(){
     'Station ID':String(r.siteId||''),'ชื่อสถานี':r.siteName||'','จังหวัด':r.province||'',
     'สถานะ':'Network Error','ค้าง (วัน)':Number(r.ageDays||0),
     'Last Inventory':r.lastData instanceof Date?r.lastData.toLocaleString('th-TH'):(r.lastData||''),
-    'Remark':r.note||'','ควร Escalate (>3 วัน)':Number(r.ageDays||0)>3?'ตรวจสอบ':'',
+    'Remark':r.note||'','On Hold':isStationHeld(r.siteId)?'YES':'NO','ควร Escalate (>3 วัน)':holdActionable(r.siteId)&&Number(r.ageDays||0)>3?'ตรวจสอบ':'',
     'แนวทางแก้ไขเบื้องต้น':recommendation(r)
   }));
   const wb=XLSX.utils.book_new();
@@ -5610,6 +5719,7 @@ function sendEmailOutlook(){
   add('Today Activity',activity);
   add('Recurring 30D',repeated);
   add('Escalation Review',escalations);
+  add('Station On Hold',[...stationHoldMap.values()].filter(h=>h.active===1).map(h=>({'Station ID':h.site_id,'Reason':STATION_HOLD_REASONS[h.reason]||h.reason,'Owner':h.owner,'Review date':h.review_date,'Note':h.note,'Updated by':h.actor,'Updated at':h.saved_at})));
   add('Active Network Error',stationRows);
   add('Activity by User',Object.entries(byUser).sort((a,b)=>b[1]-a[1]).map(([user,n])=>({'ผู้บันทึก':user,'จำนวน Remark วันนี้':n})));
   const filename='AMS_Daily_Management_Report_'+stamp+'.xlsx';
@@ -5622,7 +5732,8 @@ function sendEmailOutlook(){
     'เรียน ผู้จัดการและทีมงานที่เกี่ยวข้อง','',
     `สรุปภาพรวม AMS Network Operations ประจำวันที่ ${dateStr} ณ เวลา ${timeStr} น.`,
     '', '1) ภาพรวมสถานการณ์',
-    `• Network Error คงค้าง: ${active.length} สถานี`,
+    `• Network Error คงค้าง: ${active.length} สถานี (รวม Hold)`,
+    `• Network Error On Hold: ${active.filter(r=>isStationHeld(r.siteId)).length} สถานี`,
     `• ค้างเกิน 3 วัน (เสนอพิจารณา Escalate): ${overdue.length} สถานี`,
     `• ค้างโดยไม่มี Remark: ${noRemark.length} สถานี`,
     `• สถานี Error ซ้ำ >=3 ครั้ง/30 วัน: ${recurrent.length} สถานี (จากประวัติที่มี)`,
@@ -5640,7 +5751,7 @@ function sendEmailOutlook(){
     '• มอบหมายเจ้าของปัญหาสถานีเกิดซ้ำ และกำหนดแผนแก้ที่ต้นเหตุพร้อมวันติดตาม',
     '• ติดตามสถานีเกิน 3 วัน และสถานีไม่มี Remark เป็นลำดับแรก',
     '• แยกการบันทึก/ติดตามงาน ออกจากผลแก้ไขสำเร็จในการประเมินผลงาน',
-    '',`ไฟล์ประกอบ: ${filename} (6 Sheets: Summary, Activity, Recurring, Escalation, Active, Users)`,
+    '',`ไฟล์ประกอบ: ${filename} (7 Sheets: รวม Station On Hold)`,
     'กรุณาแนบไฟล์ Excel ที่ดาวน์โหลดก่อนกดส่งอีเมล',
     'หมายเหตุ: สถานะมาจาก AMS ที่โหลดล่าสุด; Audit อาจจำกัด 1,000 รายการล่าสุด และประวัติ Error ขึ้นกับข้อมูลที่ Dashboard มี',
     '', 'ขอแสดงความนับถือ','AMS Monitoring Team'
@@ -7182,7 +7293,7 @@ function renderSummaryReport(){
     <div class="report-head"><div><div class="report-brand">AMS · FLOWCO</div><div class="report-title">NETWORK ERROR — MONTHLY PERFORMANCE</div><div class="report-period">ประจำเดือน ${monthLabelTH(ym)}</div></div><div class="report-updated">ข้อมูลอัปเดต ${new Date().toLocaleString('th-TH')}</div></div>
     <div class="board-stat-grid">
       <div class="board-stat" style="--c:#3157d5"><div class="board-stat-num">${current.length}</div><div class="board-stat-label">สถานีที่มี Error</div><div class="board-stat-sub">สถานะปัจจุบัน</div></div>
-      <div class="board-stat" style="--c:#d94b55"><div class="board-stat-num">${crisis.length}</div><div class="board-stat-label">ค้างเกิน 3 วัน</div><div class="board-stat-sub">${pct(crisis.length,current.length)}% ของ Active</div></div>
+      <div class="board-stat" style="--c:#d94b55"><div class="board-stat-num">${crisis.length}</div><div class="board-stat-label">ค้างเกิน 3 วัน (รวม Hold)</div><div class="board-stat-sub">${pct(crisis.length,current.length)}% ของ Active</div></div>
       <div class="board-stat" style="--c:#e28a23"><div class="board-stat-num">${avgAge.toFixed(1)}</div><div class="board-stat-label">เฉลี่ยการค้าง</div><div class="board-stat-sub">วัน / สถานี</div></div>
       <div class="board-stat" style="--c:#7b5cf5"><div class="board-stat-num">${oldest?Math.floor(oldest.ageDays):0}</div><div class="board-stat-label">ค้างนานที่สุด</div><div class="board-stat-sub">${oldest?reportEsc(oldest.siteId):'—'} · วัน</div></div>
       <div class="board-stat" style="--c:#15966a"><div class="board-stat-num">${ms.resolvedToday}</div><div class="board-stat-label">แก้ไขแล้ววันนี้</div><div class="board-stat-sub">Resolved today</div></div>
@@ -7823,7 +7934,7 @@ setInterval(()=>{try{captureDailyRecord(false);}catch(e){}},10*60*1000);
   </div>
 </div>
 
-<div id="dashboardVersionBadge" title="AMS Service Intelligence Center">Dashboard V2.11.15 &middot; Updated 03/11/2026</div>
+<div id="dashboardVersionBadge" title="AMS Service Intelligence Center">Dashboard V2.11.15 &middot; Station On Hold V1</div>
 
 
 <script id="ams-header-refresh-status-sync">
@@ -7894,6 +8005,7 @@ setInterval(()=>{try{captureDailyRecord(false);}catch(e){}},10*60*1000);
     const hasAny=['network_error','alarm','contract','analysis'].some(m=>amsAllowed(m));
     if(!hasAny)throw Error('บัญชีนี้ยังไม่ได้รับสิทธิ์เข้าถึง Module');
     await checkModuleAccess();
+    await holdRefresh(false);
     document.getElementById('amsAccountName').textContent=(AMS_AUTH_USER.display_name||AMS_AUTH_USER.username)+' · '+AMS_AUTH_USER.role;
     document.documentElement.classList.add('ams-authenticated');
     const current=typeof currentPage2==='string'?currentPage2:'dashboard';
@@ -7963,6 +8075,7 @@ setInterval(()=>{try{captureDailyRecord(false);}catch(e){}},10*60*1000);
     try{await api('/auth/logout',{method:'POST'});}catch(e){}
     if(window._amsRefreshTimer)clearInterval(window._amsRefreshTimer);
     window._amsRefreshTimer=null;
+    holdClear();
     AMS_AUTH_TOKEN=null;AMS_AUTH_USER=null;AMS_AUTH_PERMISSIONS=[];
     document.documentElement.classList.remove('ams-authenticated');
     document.getElementById('amsLoginPassword').value='';
