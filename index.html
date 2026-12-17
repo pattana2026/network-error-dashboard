@@ -7575,8 +7575,20 @@ let ALARM_MONTHLY_REPORT={data:[],summary:null,customer:'',customerLabel:'',ym:'
 let ALARM_MONTHLY_POLL_TOKEN=0;
 let ALARM_MONTHLY_USERS=[];
 
+// Limit monthly reporting to the three selected accounts and the complete live AUTO universe.
+const ALARM_MONTHLY_GROUPS=Object.freeze(['tekyongams','acct-esso','chevrongroup','all']);
+function alarmMonthlyAutoStationIds(){
+  if(AMS_VIEW_MODE!=='live'||!Array.isArray(AUTO_MASTER_DATA)||!AUTO_MASTER_DATA.length)
+    throw new Error('กรุณา Reload ข้อมูล Dashboard ให้เป็น LIVE ก่อนเลือก All (AUTO)');
+  const ids=[...new Set(AUTO_MASTER_DATA.map(r=>stationIdKey(r?.['รหัสสถานี']||r?.['Station ID']||r?.site_id||r?.sta_id)).filter(Boolean))].sort();
+  if(!ids.length||ids.length!==AUTO_MASTER_DATA.length||window.AMS_MASTER_AUDIT?.missingIds||window.AMS_MASTER_AUDIT?.duplicates)
+    throw new Error('Station Master AUTO ไม่ครบถ้วนหรือมี Station ID ซ้ำ กรุณา Reload ก่อนสร้างรายงาน');
+  if(ids.length>1500)throw new Error('จำนวนสถานี AUTO เกินขีดจำกัด Local Client (1,500 สถานี)');
+  return ids;
+}
 function alarmMonthlyCustomerLabel(v){
   const key=String(v||'').toLowerCase();
+  if(key==='all')return 'All (AUTO)';
   const u=ALARM_MONTHLY_USERS.find(x=>String(x.login_id||'').toLowerCase()===key);
   if(u){
     const nm=String(u.user_name||'').trim();
@@ -7586,32 +7598,30 @@ function alarmMonthlyCustomerLabel(v){
   if(key==='chevrongroup')return 'Chevron (chevrongroup)';
   return v||'—';
 }
-
 async function loadAlarmMonthlyUsers(){
   const sel=document.getElementById('alarmReportCustomer');
   if(!sel)return;
-  sel.innerHTML='<option value="">กำลังโหลด AMS Users...</option>';
   sel.disabled=true;
   try{
     const r=await fetch(`${AMS_WRITE_PROXY}/api/alarm-monthly-customers`,{cache:'no-store'});
     const j=await r.json();
     if(!r.ok||!j.success)throw new Error(j.message||`HTTP ${r.status}`);
-    ALARM_MONTHLY_USERS=Array.isArray(j.data)?j.data:[];
-    sel.innerHTML='<option value="">— เลือก AMS User —</option>'+ALARM_MONTHLY_USERS.map(u=>{
-      const login=String(u.login_id||'');
-      const name=String(u.user_name||'').trim();
-      const label=(name&&name.toLowerCase()!==login.toLowerCase()?`${name} · ${login}`:login)+` · ${Number(u.station_count||0).toLocaleString()} สถานี`;
-      return `<option value="${alarmMonthlyEsc(login)}">${alarmMonthlyEsc(label)}</option>`;
-    }).join('');
-    // Preserve the two proven accounts near the top when present, but do not restrict the list.
-    const preferred=['chevrongroup','acct-esso'];
-    const first=preferred.find(x=>ALARM_MONTHLY_USERS.some(u=>String(u.login_id||'').toLowerCase()===x));
-    if(first)sel.value=ALARM_MONTHLY_USERS.find(u=>String(u.login_id||'').toLowerCase()===first)?.login_id||'';
+    ALARM_MONTHLY_USERS=(Array.isArray(j.data)?j.data:[]).filter(u=>ALARM_MONTHLY_GROUPS.slice(0,3).includes(String(u.login_id||'').toLowerCase()));
   }catch(e){
-    sel.innerHTML='<option value="">โหลดรายชื่อ User ไม่สำเร็จ</option>';
+    ALARM_MONTHLY_USERS=[];
     const st=document.getElementById('alarmReportStatus');
-    if(st)st.textContent='โหลด AMS User List ไม่สำเร็จ: '+(e.message||e);
+    if(st)st.textContent='ไม่สามารถโหลดจำนวนสถานีของ Customer: '+(e.message||e);
   }finally{
+    let autoCount=null;
+    try{autoCount=alarmMonthlyAutoStationIds().length;}catch(_){}
+    sel.innerHTML=ALARM_MONTHLY_GROUPS.map(key=>{
+      const u=ALARM_MONTHLY_USERS.find(x=>String(x.login_id||'').toLowerCase()===key);
+      const label=key==='all'?'All (AUTO)'+(autoCount!==null?` · ${autoCount.toLocaleString()} สถานี`:' · ต้องมีข้อมูล LIVE'):
+        key+(u?` · ${Number(u.station_count||0).toLocaleString()} สถานี`:'');
+      return `<option value="${alarmMonthlyEsc(u?.login_id||key)}">${alarmMonthlyEsc(label)}</option>`;
+    }).join('');
+    // Preserve the previous default customer; never auto-start the full AUTO scan.
+    sel.value=ALARM_MONTHLY_USERS.find(u=>String(u.login_id||'').toLowerCase()==='chevrongroup')?.login_id||'chevrongroup';
     sel.disabled=false;
   }
 }
@@ -7632,11 +7642,11 @@ async function openAlarmMonthlyReport(){
     d.id='alarmReportModal'; d.className='job-modal-backdrop amr-backdrop';
     d.innerHTML=`<div class="job-modal amr-modal">
       <div class="amr-head">
-        <div><div class="amr-kicker">AMS CUSTOMER REPORT</div><h3>Monthly Alarm Report</h3><div class="amr-sub">สรุป Alarm รายเดือนตามสิทธิ์สถานีของลูกค้าใน AMS</div></div>
+        <div><div class="amr-kicker">AMS CUSTOMER REPORT</div><h3>Monthly Alarm Report</h3><div class="amr-sub">สรุป Alarm รายเดือน 3 กลุ่มลูกค้า หรือ All (สถานี AUTO ทั้งหมด)</div></div>
         <button class="amr-x" type="button" onclick="closeAlarmMonthlyReport()">×</button>
       </div>
       <div class="amr-toolbar">
-        <div class="job-field amr-field"><label>AMS User / Customer</label><select id="alarmReportCustomer"><option value="">กำลังโหลด AMS Users...</option></select></div>
+        <div class="job-field amr-field"><label>Customer / AUTO</label><select id="alarmReportCustomer"><option value="tekyongams">tekyongams</option><option value="acct-esso">acct-esso</option><option value="chevrongroup" selected>chevrongroup</option><option value="all">All (AUTO)</option></select></div>
         <div class="job-field amr-field"><label>เดือน</label><input id="alarmReportMonth" type="month"></div>
         <button class="job-btn primary amr-primary" type="button" onclick="loadAlarmMonthlyReport(false)">โหลดรายงาน</button>
         <button class="job-btn" type="button" onclick="loadAlarmMonthlyReport(true)">↻ Refresh AMS</button>
@@ -7662,8 +7672,14 @@ function closeAlarmMonthlyReport(){
   const m=document.getElementById('alarmReportModal'); if(m)m.remove();
 }
 
-async function fetchAlarmMonthlyPayload(customer,ym,force=false){
+async function fetchAlarmMonthlyPayload(customer,ym,force=false,stationIds=null){
+  const key=String(customer||'').toLowerCase();
+  if(!ALARM_MONTHLY_GROUPS.includes(key))throw new Error('กลุ่มลูกค้าไม่ถูกต้อง');
   const body={month:ym,customer}; if(force)body.force=true;
+  if(key==='all'){
+    if(!Array.isArray(stationIds)||!stationIds.length)throw new Error('ไม่พบรายการสถานี AUTO');
+    body.station_ids=stationIds;
+  }
   const r=await fetch(`${AMS_WRITE_PROXY}/api/alarm-monthly`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
   let j={}; try{j=await r.json();}catch(_){throw new Error(`HTTP ${r.status}`)}
   if(!r.ok)throw new Error(j.message||`HTTP ${r.status}`);
@@ -7679,24 +7695,40 @@ async function loadAlarmMonthlyReport(force=false){
     return;
   }
   const token=++ALARM_MONTHLY_POLL_TOKEN;
+  const allAuto=String(customer).toLowerCase()==='all';
+  ALARM_MONTHLY_REPORT={data:[],summary:null,customer:'',customerLabel:'',ym:'',generated_at:'',station_count:0};
   const st=document.getElementById('alarmReportStatus');
   const result=document.getElementById('alarmReportResult');
   if(st)st.innerHTML=`<span class="amr-spin"></span> กำลังเตรียม ${alarmMonthlyEsc(alarmMonthlyCustomerLabel(customer))} · ${alarmMonthlyEsc(alarmMonthlyFmtMonth(ym))}`;
   if(result)result.innerHTML='<div class="amr-loading"><div class="amr-skeleton"></div><div class="amr-skeleton"></div><div class="amr-skeleton"></div></div>';
   try{
-    let j=await fetchAlarmMonthlyPayload(customer,ym,force);
-    let polls=0;
+    // Freeze a LIVE station-ID set for this report and reuse it on every cache poll.
+    const stationIds=allAuto?alarmMonthlyAutoStationIds():null;
+    if(allAuto){
+      const sel=document.getElementById('alarmReportCustomer');
+      const option=sel?.querySelector('option[value="all"]');
+      if(option)option.textContent='All (AUTO) · '+stationIds.length.toLocaleString()+' สถานี';
+    }
+    let j=await fetchAlarmMonthlyPayload(customer,ym,force,stationIds);
+    const deadline=Date.now()+(allAuto?2*60*60*1000:10*60*1000);
     while(!j.ready && (j.running||j.warming_up)){
       if(token!==ALARM_MONTHLY_POLL_TOKEN)return;
       const done=Number(j.completed_requests||0), total=Number(j.total_requests||0), pct=Number(j.progress_pct||0);
       if(st)st.innerHTML=`<span class="amr-spin"></span> กำลังอ่าน AMS History — ${done.toLocaleString()} / ${total.toLocaleString()} requests (${pct.toFixed(1)}%) · พบ ${Number(j.unique_events_so_far||0).toLocaleString()} events`;
       if(result)result.innerHTML=`<div class="amr-progress-card"><div class="amr-progress-text"><b>${alarmMonthlyEsc(alarmMonthlyCustomerLabel(customer))}</b><span>${pct.toFixed(1)}%</span></div><div class="amr-progress"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></div><small>กำลังสร้าง Cache รายเดือนครั้งแรก หลังจากเสร็จแล้วการเปิดซ้ำจะเร็วขึ้น</small></div>`;
-      if(++polls>300)throw new Error('ใช้เวลาสร้างรายงานนานเกิน 10 นาที กรุณาลองใหม่');
-      await alarmMonthlyDelay(2000);
-      j=await fetchAlarmMonthlyPayload(customer,ym,false);
+      if(Date.now()>deadline)throw new Error(allAuto?'รายงาน All ใช้เวลานานกว่า 2 ชั่วโมง สามารถเปิดโหลดใหม่เพื่อตรวจสถานะ Cache เดิม':'ใช้เวลาสร้างรายงานนานเกิน 10 นาที กรุณาลองใหม่');
+      await alarmMonthlyDelay(allAuto?10000:2000);
+      if(token!==ALARM_MONTHLY_POLL_TOKEN)return;
+      j=await fetchAlarmMonthlyPayload(customer,ym,false,stationIds);
     }
     if(token!==ALARM_MONTHLY_POLL_TOKEN)return;
     if(!j.ready||!j.success)throw new Error(j.last_error||j.message||'Monthly Report ยังไม่พร้อม');
+    if(allAuto){
+      const scope=new Set(stationIds);
+      if(Number(j.station_count)!==scope.size||Number(j.summary?.total_stations)!==scope.size||
+         !Array.isArray(j.data)||j.data.some(e=>!scope.has(stationIdKey(e?.sta_id))))
+        throw new Error('ผลรายงาน All ไม่ตรงกับชุดสถานี AUTO กรุณาตรวจ Local Client');
+    }
     ALARM_MONTHLY_REPORT={data:Array.isArray(j.data)?j.data:[],summary:j.summary||{},customer,customerLabel:alarmMonthlyCustomerLabel(customer),ym,generated_at:j.generated_at||'',station_count:Number(j.station_count||j.summary?.total_stations||0),meta:j};
     renderAlarmMonthlyReport();
   }catch(e){
