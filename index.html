@@ -2126,6 +2126,11 @@ html.ams-variance-fullpage #variancePage{position:fixed;inset:0;z-index:99990;ba
 #amsVarianceFrameHost{flex:1;min-height:0;overflow:hidden}
 html:not(.ams-authenticated) #variancePage{display:none!important}
 </style>
+<style id="station-hold-layout-fix">
+/* Hold details belong under station identity, not in the narrow status column. */
+#dataTable #tableBody .station-hold-row{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:6px 0 0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+#dataTable #tableBody .station-hold-row .ops-badge{display:inline-block!important;box-sizing:border-box;max-width:100%;white-space:normal!important;overflow-wrap:anywhere;word-break:normal;line-height:1.45;padding:4px 9px;font-size:10px}
+</style>
 </head>
 <!-- DASHBOARD VERSION: V2.11.15 | BUILD: 2026.11.03 | APPROVED HEADER MOCKUP -->
 <body>
@@ -3666,9 +3671,11 @@ function renderTable(){
       ? `<span class="status-chip resolved">🟢 Resolved</span>`
       : `<span class="status-chip ${isCrisis?'crisis':''}">${isCrisis?'🚨 Critical':'🔴 Pending'}</span>`;
 
+    const stationHoldHtml=holdBadge(r.siteId);
     return`<tr class="${isCrisis?'crisis-row':''}">
       <td class="station-block v15-top">
         <div class="station-identity-inline"><span class="station-code">${stationToolsIcon(r.siteId,r.siteName,currentTab==='closeday'?'closeday':'network',r._idx)}${siteIdDisplayHtml(r.siteId)}</span><span class="station-fullname">${escapeHtml(r.siteName)}</span></div>
+        ${stationHoldHtml?`<div class="station-hold-row">${stationHoldHtml}</div>`:''}
         <div class="remark-action-row">
           ${actions}
           <div class="recovery-inline-state">${recoveryStateHtml(r,currentTab==='closeday'?'closeday':'network')}</div>
@@ -3678,7 +3685,7 @@ function renderTable(){
       <td class="mid v15-top"><span style="font-size:12px;color:var(--text-muted)">${escapeHtml(r.province||'—')}</span></td>
       <td class="mid v15-top"><span class="timestamp">${tsCell}</span></td>
       ${!isResolved?`<td class="mid v15-top">${durHtml}</td>`:''}
-      <td class="mid v15-top">${statusHtml}${holdBadge(r.siteId)}</td>
+      <td class="mid v15-top">${statusHtml}</td>
     </tr>`;
   }).join('');
 
