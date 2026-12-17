@@ -1657,6 +1657,59 @@ header .header-right{display:flex!important;flex-direction:column!important;alig
 .amr-table{width:100%;border-collapse:collapse;font-size:10px}.amr-table th{background:#17243a!important;color:#fff!important;padding:8px!important}.amr-table td{padding:8px!important;border-bottom:1px solid #e8ebf0}.amr-table tbody tr:hover{background:#f3f6ff!important}.amr-rank{font:800 11px var(--mono);color:#3157d5}.amr-num{text-align:right;font-family:var(--mono);font-weight:800}.amr-good{color:#16845a}.amr-bad{color:#d9414d}.amr-detail-wrap{max-height:390px;overflow:auto}.amr-detail-wrap thead th{position:sticky;top:0;z-index:2}
 .amr-trend{height:150px;display:flex;align-items:flex-end;gap:4px;padding:14px 14px 8px;overflow-x:auto}.amr-day{flex:1;min-width:24px;text-align:center;display:grid;grid-template-rows:16px 100px 14px;align-items:end}.amr-day b{font:700 8px var(--mono);color:#4b5b73}.amr-day>div{height:100px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #dce2ea}.amr-day i{display:block;width:70%;max-width:20px;min-height:4px;background:linear-gradient(180deg,#7b5cf5,#3157d5);border-radius:4px 4px 0 0}.amr-day span{font:8px var(--mono);color:#8190a4;padding-top:3px}.amr-foot{font-size:8px;color:#8b96a6;padding:3px 2px 0}.amr-empty{padding:20px;text-align:center;color:#8a95a5}.amr-error{padding:18px;background:#fff3f3;color:#b4232d;border:1px solid #ffd0d4;border-radius:12px}.amr-loading{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.amr-skeleton{height:100px;border-radius:13px;background:linear-gradient(90deg,#eef1f5,#f8f9fb,#eef1f5);background-size:200% 100%;animation:amrsk 1.3s infinite}@keyframes amrsk{to{background-position:-200% 0}}.amr-progress-card{background:#fff;border:1px solid #dde3ec;border-radius:14px;padding:16px}.amr-progress-text{display:flex;justify-content:space-between;font-size:12px}.amr-progress{height:9px;background:#edf0f5;border-radius:99px;overflow:hidden;margin:10px 0}.amr-progress i{display:block;height:100%;background:linear-gradient(90deg,#3157d5,#7b5cf5,#20b4b4);transition:width .4s}.amr-progress-card small{color:#7d8999}
 @media(max-width:1050px){.amr-kpis{grid-template-columns:repeat(3,1fr)}.amr-grid-main{grid-template-columns:1fr}.amr-toolbar{top:74px}.amr-modal{width:98vw!important}}@media(max-width:650px){.amr-kpis{grid-template-columns:1fr 1fr}.amr-report-title{flex-direction:column}.amr-generated{text-align:left}.amr-type-row{grid-template-columns:1fr 80px 40px}.amr-type-sites{display:none}}
+
+/* Monthly Alarm: compact readable report */
+#alarmReportModal .amr-head{padding:10px 16px;gap:10px}
+#alarmReportModal .amr-toolbar{top:70px;padding:7px 14px}
+#alarmReportModal .amr-status{font-size:13px;padding:6px 14px}
+#alarmReportResult{padding:10px}
+#alarmReportResult .amr-report-sheet{padding:12px;border-radius:12px}
+#alarmReportResult .amr-report-title{padding:0 0 8px}
+#alarmReportResult .amr-report-title h2{font-size:21px;line-height:1.24;margin:2px 0}
+#alarmReportResult .amr-report-title p{font-size:13px;line-height:1.3;margin:2px 0}
+#alarmReportResult .amr-generated{font-size:11px}
+#alarmReportResult .amr-generated b{font-size:12px}
+#alarmReportResult .amr-kpis{gap:7px;margin:9px 0}
+#alarmReportResult .amr-kpis>div{padding:7px 10px;border-radius:9px;min-width:0}
+#alarmReportResult .amr-kpis span{font-size:11px;line-height:1.2}
+#alarmReportResult .amr-kpis b{font-size:27px;line-height:1.1;margin:3px 0}
+#alarmReportResult .amr-kpis small{font-size:11px;line-height:1.2}
+#alarmReportResult .amr-grid{gap:9px;align-items:start}
+#alarmReportResult .amr-grid-main{grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);margin-bottom:0}
+#alarmReportResult .amr-card{margin:0 0 9px;border-radius:9px;min-width:0}
+#alarmReportResult .amr-card-head{padding:7px 10px;gap:6px}
+#alarmReportResult .amr-card-head b{font-size:14px}
+#alarmReportResult .amr-card-head span{font-size:12px}
+#alarmReportResult .amr-type-list{padding:2px 9px}
+#alarmReportResult .amr-type-row{grid-template-columns:minmax(200px,1.7fr) minmax(40px,1fr) minmax(38px,auto) 74px;gap:7px;padding:5px 0;min-height:0;line-height:1.2}
+#alarmReportResult .amr-type-name{min-width:0}
+#alarmReportResult .amr-type-name b{font-size:14px;line-height:1.2;margin:0;display:block}
+#alarmReportResult .amr-type-name small{font-size:11px;line-height:1.2;margin:2px 0 0;display:block;color:#62738a}
+#alarmReportResult .amr-type-num{font-size:15px}
+#alarmReportResult .amr-type-sites{font-size:12px;white-space:nowrap}
+#alarmReportResult .amr-table{font-size:13px;line-height:1.25}
+#alarmReportResult .amr-table th,#alarmReportResult .amr-table td{padding:6px 7px!important;vertical-align:middle}
+#alarmReportResult .amr-table th{white-space:nowrap}
+#alarmReportResult .amr-detail-wrap{max-height:480px;overflow:auto}
+#alarmReportResult .amr-detail-wrap .amr-table{min-width:850px}
+#alarmReportResult .amr-detail-wrap .amr-table td:first-child{white-space:nowrap}
+#alarmReportResult .amr-detail-wrap .amr-table td:nth-child(2){min-width:180px;white-space:normal;overflow-wrap:anywhere}
+#alarmReportResult .amr-detail-wrap tr[hidden]{display:none!important}
+#alarmReportResult .amr-station-head{flex-wrap:wrap}
+#alarmReportResult .amr-station-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+#alarmReportResult .amr-station-controls select{font-size:13px;padding:4px 8px;height:auto;line-height:1.3;min-width:100px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:#17243a}
+#alarmReportResult .amr-station-tag{display:inline-block;border-radius:5px;padding:3px 6px;white-space:nowrap;font-size:12px;font-weight:700}
+#alarmReportResult .amr-station-none{background:#e6f6ed;color:#13764b}
+#alarmReportResult .amr-station-alarm{background:#fff0e6;color:#a74615}
+#alarmReportResult .amr-station-incomplete{background:#fff3cc;color:#8a5a00}
+#alarmReportResult .amr-coverage-notice{font-size:12px;padding:7px 10px;background:#fff8df;color:#805500}
+#alarmReportResult .amr-trend{height:132px;padding:8px 10px 5px}
+#alarmReportResult .amr-day{grid-template-rows:14px 84px 14px}
+#alarmReportResult .amr-day>div{height:84px}
+#alarmReportResult .amr-day b,#alarmReportResult .amr-day span{font-size:11px}
+#alarmReportResult .amr-foot{font-size:10px}
+@media(max-width:1050px){#alarmReportResult .amr-grid-main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){#alarmReportModal .amr-toolbar{position:static}#alarmReportResult .amr-type-row{grid-template-columns:minmax(0,1fr) 40px 65px}#alarmReportResult .amr-type-bar{display:none}#alarmReportResult .amr-type-sites{display:block}#alarmReportResult .amr-report-title h2{font-size:18px}}
 </style>
 
 
@@ -7729,7 +7782,7 @@ async function loadAlarmMonthlyReport(force=false){
          !Array.isArray(j.data)||j.data.some(e=>!scope.has(stationIdKey(e?.sta_id))))
         throw new Error('ผลรายงาน All ไม่ตรงกับชุดสถานี AUTO กรุณาตรวจ Local Client');
     }
-    ALARM_MONTHLY_REPORT={data:Array.isArray(j.data)?j.data:[],summary:j.summary||{},customer,customerLabel:alarmMonthlyCustomerLabel(customer),ym,generated_at:j.generated_at||'',station_count:Number(j.station_count||j.summary?.total_stations||0),meta:j};
+    ALARM_MONTHLY_REPORT={data:Array.isArray(j.data)?j.data:[],summary:j.summary||{},customer,customerLabel:alarmMonthlyCustomerLabel(customer),ym,generated_at:j.generated_at||'',station_count:Number(j.station_count||j.summary?.total_stations||0),station_ids:stationIds||j.station_ids,meta:j};
     renderAlarmMonthlyReport();
   }catch(e){
     if(token!==ALARM_MONTHLY_POLL_TOKEN)return;
@@ -7738,27 +7791,89 @@ async function loadAlarmMonthlyReport(force=false){
   }
 }
 
-function alarmMonthlyBuildStationRows(data){
-  const map=new Map();
-  (data||[]).forEach(x=>{
-    const id=String(x.sta_id||'').trim(); if(!id)return;
-    if(!map.has(id))map.set(id,{sta_id:id,sta_name:String(x.sta_name||''),events:0,types:new Set(),notified:0,auto:0,unnotified:0,last_alarm:''});
-    const z=map.get(id); z.events++; z.types.add(String(x.name||x.alarmname_raw||'Unknown'));
-    const st=String(x.remark_status||'unnotified'); if(st in z)z[st]++; else z.unnotified++;
+const ALARM_MONTHLY_REQUIRED_TYPES=[
+  ['High Water Warning','Tank','02','10'],
+  ['High Water Alarm','Tank','02','03'],
+  ['High Product Warning','Tank','02','07'],
+  ['Maximum Product Alarm','Tank','02','12'],
+  ['Low Product Warning','Tank','02','05'],
+  ['Low Product Alarm','Tank','02','08'],
+  ['Probe Out Alarm','Tank','02','09'],
+  ['POS Communication Alarm','POS','18','03'],
+  ['Sudden Loss Alarm','Tank','02','06'],
+  ['Interstitial Sensor Alarm','Sensor','88','01'],
+  ['Mag&PLLD Sensor Alarm','Sensor','88','02']
+];
+function alarmMonthlyTypeRows(summary){
+  const code=x=>String(x.aa??'').padStart(2,'0')+'/'+String(x.nn??'').padStart(2,'0');
+  const existing=Array.isArray(summary?.alarm_by_type)?summary.alarm_by_type:[];
+  const known=new Map(existing.map(x=>[code(x),x]));
+  const fixed=ALARM_MONTHLY_REQUIRED_TYPES.map(([name,group,aa,nn],i)=>{
+    const key=aa+'/'+nn, x=known.get(key); known.delete(key);
+    return {...x,order:i+1,name,group,aa,nn,events:Number(x?.events||0),station_count:Number(x?.station_count||0)};
+  });
+  return [...fixed,...known.values()];
+}
+function alarmMonthlyRoster(r){
+  const ids=r.station_ids, expected=Number(r.summary?.total_stations??r.station_count);
+  if(!Array.isArray(ids))return null;
+  const normalized=ids.map(stationIdKey), scope=new Set(normalized);
+  if(scope.has('')||scope.size!==ids.length||scope.size!==expected||scope.size!==Number(r.station_count))return null;
+  if((r.data||[]).some(x=>!scope.has(stationIdKey(x.sta_id))))return null;
+  if((r.meta?.errors||[]).some(x=>!scope.has(stationIdKey(x.sta_id))))return null;
+  return normalized;
+}
+function alarmMonthlyBuildStationRows(r){
+  const map=new Map(), ids=alarmMonthlyRoster(r);
+  const errorList=Array.isArray(r.meta?.errors)?r.meta.errors:null;
+  const failed=new Set((errorList||[]).map(x=>stationIdKey(x.sta_id)).filter(Boolean));
+  const completeErrorList=!!errorList && errorList.every(x=>!!stationIdKey(x.sta_id));
+  const names=new Map();
+  for(const rows of [typeof AUTO_MASTER_DATA!=='undefined'?AUTO_MASTER_DATA:[],typeof allData!=='undefined'?allData:[]]){
+    for(const x of (Array.isArray(rows)?rows:[])){
+      const id=stationIdKey(x?.['รหัสสถานี']||x?.['Station ID']||x?.site_id||x?.sta_id);
+      const name=String(x?.['ชื่อ']||x?.['Name']||x?.site_name||x?.sta_name||x?.stationsys||'').trim();
+      if(id&&name&&!names.has(id))names.set(id,name);
+    }
+  }
+  const ensure=id=>{
+    if(!map.has(id))map.set(id,{sta_id:id,sta_name:names.get(id)||'',events:0,types:new Set(),notified:0,auto:0,unnotified:0,last_alarm:''});
+    return map.get(id);
+  };
+  (ids||[]).forEach(ensure);
+  failed.forEach(ensure);
+  (r.data||[]).forEach(x=>{
+    const id=stationIdKey(x.sta_id); if(!id)return;
+    const z=ensure(id); if(x.sta_name)z.sta_name=String(x.sta_name); z.events++; z.types.add(String(x.name||x.alarmname_raw||'Unknown'));
+    const st=String(x.remark_status||'unnotified'); if(['notified','auto','unnotified'].includes(st))z[st]++; else z.unnotified++;
     const dt=String(x.alarmdate||''); if(dt>z.last_alarm)z.last_alarm=dt;
   });
-  return [...map.values()].map(z=>({...z,type_count:z.types.size,types:[...z.types].join(', ')})).sort((a,b)=>b.events-a.events||a.sta_id.localeCompare(b.sta_id));
+  return [...map.values()].map(z=>{
+    const incomplete=failed.has(z.sta_id)||!completeErrorList;
+    return {...z,sta_name:z.sta_name||'—',type_count:z.types.size,types:[...z.types].join(', '),status:incomplete?'incomplete':z.events?'alarm':'none',status_label:incomplete?(z.events?'มี Alarm · ดึงไม่ครบ':'ตรวจสอบไม่ครบ'):z.events?'มี Alarm':'ไม่มี Alarm'};
+  }).sort((a,b)=>b.events-a.events||Number(b.status==='incomplete')-Number(a.status==='incomplete')||a.sta_id.localeCompare(b.sta_id));
+}
+function alarmMonthlyStationCounts(r,rows){
+  const verified=alarmMonthlyRoster(r)!==null;
+  return {verified, noAlarm:verified?rows.filter(x=>x.status==='none').length:null, incomplete:rows.filter(x=>x.status==='incomplete').length};
+}
+function alarmMonthlyFilterStations(value){
+  const rows=document.querySelectorAll('#alarmReportResult tr[data-amr-station-status]');
+  let count=0;
+  for(const row of rows){const visible=value==='all'||row.dataset.amrStationStatus===value||(value==='alarm'&&row.dataset.amrHasAlarm==='1'); row.hidden=!visible; if(visible)count++;}
+  const target=document.getElementById('amrStationVisible'); if(target)target.textContent=count.toLocaleString()+' / '+rows.length.toLocaleString()+' สถานี';
 }
 
 function renderAlarmMonthlyReport(){
   const r=ALARM_MONTHLY_REPORT, s=r.summary||{}, data=r.data||[];
-  const total=Number(s.total_events??data.length), stations=Number(s.total_stations??r.station_count), withAlarm=Number(s.stations_with_alarm||0), noAlarm=Number(s.stations_no_alarm||Math.max(0,stations-withAlarm));
+  const total=Number(s.total_events??data.length), stations=Number(s.total_stations??r.station_count), withAlarm=Number(s.stations_with_alarm||0);
   const statuses=s.remark_status||{}, notified=Number(statuses.notified||0), auto=Number(statuses.auto||0), unnotified=Number(statuses.unnotified||0);
   const alarmPerStation=stations?(total/stations).toFixed(2):'0.00';
-  const types=Array.isArray(s.alarm_by_type)?s.alarm_by_type:[];
+  const types=alarmMonthlyTypeRows(s);
   const top=Array.isArray(s.top_stations)?s.top_stations:[];
   const trend=Array.isArray(s.daily_trend)?s.daily_trend:[];
-  const stationRows=alarmMonthlyBuildStationRows(data);
+  const stationRows=alarmMonthlyBuildStationRows(r);
+  const coverage=alarmMonthlyStationCounts(r,stationRows), noAlarm=coverage.noAlarm;
   const maxType=Math.max(1,...types.map(x=>Number(x.events||0)));
   const maxDay=Math.max(1,...trend.map(x=>Number(x.events||0)));
   const errorCount=Array.isArray(r.meta?.errors)?r.meta.errors.length:0;
@@ -7768,7 +7883,7 @@ function renderAlarmMonthlyReport(){
   const typeRows=types.map(x=>`<div class="amr-type-row"><div class="amr-type-name"><b>${alarmMonthlyEsc(x.name)}</b><small>${alarmMonthlyEsc(x.group)} · ${alarmMonthlyEsc(x.aa)}/${alarmMonthlyEsc(x.nn)}</small></div><div class="amr-type-bar"><i style="width:${(Number(x.events||0)/maxType*100).toFixed(1)}%"></i></div><div class="amr-type-num">${Number(x.events||0).toLocaleString()}</div><div class="amr-type-sites">${Number(x.station_count||0).toLocaleString()} สถานี</div></div>`).join('');
   const topRows=top.slice(0,10).map((x,i)=>`<tr><td class="amr-rank">${i+1}</td><td class="alarm-code">${alarmMonthlyEsc(x.sta_id)}</td><td>${alarmMonthlyEsc(x.sta_name)}</td><td class="amr-num">${Number(x.events||0).toLocaleString()}</td></tr>`).join('');
   const trendBars=trend.length?trend.map(x=>{const ev=Number(x.events||0),day=String(x.date||'').slice(8,10);return `<div class="amr-day"><b>${ev}</b><div><i style="height:${Math.max(4,ev/maxDay*100)}%"></i></div><span>${alarmMonthlyEsc(day)}</span></div>`}).join(''):'<div class="amr-empty">ไม่มี Alarm ในเดือนนี้</div>';
-  const detailRows=stationRows.map(z=>`<tr><td class="alarm-code">${alarmMonthlyEsc(z.sta_id)}</td><td>${alarmMonthlyEsc(z.sta_name)}</td><td class="amr-num">${z.events}</td><td class="amr-num">${z.type_count}</td><td class="amr-num amr-good">${z.notified}</td><td class="amr-num">${z.auto}</td><td class="amr-num ${z.unnotified?'amr-bad':''}">${z.unnotified}</td><td>${alarmMonthlyEsc(z.last_alarm||'—')}</td></tr>`).join('');
+  const detailRows=stationRows.map(z=>`<tr data-amr-station-status="${z.status}" data-amr-has-alarm="${z.events?1:0}"><td class="alarm-code">${alarmMonthlyEsc(z.sta_id)}</td><td>${alarmMonthlyEsc(z.sta_name)}</td><td><span class="amr-station-tag amr-station-${z.status}">${alarmMonthlyEsc(z.status_label)}</span></td><td class="amr-num">${z.events}</td><td class="amr-num">${z.type_count}</td><td class="amr-num amr-good">${z.notified}</td><td class="amr-num">${z.auto}</td><td class="amr-num ${z.unnotified?'amr-bad':''}">${z.unnotified}</td><td>${alarmMonthlyEsc(z.last_alarm||'—')}</td></tr>`).join('');
 
   document.getElementById('alarmReportResult').innerHTML=`
     <section class="amr-report-sheet">
@@ -7779,14 +7894,17 @@ function renderAlarmMonthlyReport(){
         <div><span>Total Alarm Events</span><b>${total.toLocaleString()}</b><small>${alarmPerStation} events / station</small></div>
         <div><span>Notified</span><b>${notified.toLocaleString()}</b><small>${alarmMonthlyPct(notified,total)}% of events</small></div>
         <div><span>Unnotified</span><b class="${unnotified?'amr-red':''}">${unnotified.toLocaleString()}</b><small>${alarmMonthlyPct(unnotified,total)}% of events</small></div>
-        <div><span>No Alarm</span><b>${noAlarm.toLocaleString()}</b><small>${alarmMonthlyPct(noAlarm,stations)}% of stations</small></div>
+        <div><span>No Alarm</span><b>${noAlarm===null?'—':noAlarm.toLocaleString()}</b><small>${noAlarm===null?'รอรายชื่อสถานีครบ':alarmMonthlyPct(noAlarm,stations)+'% of stations'}</small></div>
       </div>
       <div class="amr-grid amr-grid-main">
-        <div class="amr-card"><div class="amr-card-head"><b>Alarm Summary by Type</b><span>${types.length} categories</span></div><div class="amr-type-list">${typeRows||'<div class="amr-empty">ไม่มีข้อมูล</div>'}</div></div>
+        <div class="amr-card"><div class="amr-card-head"><b>Alarm Summary by Type</b><span>11 ประเภทหลัก${types.length>11?' + '+(types.length-11)+' ประเภทอื่น':''}</span></div><div class="amr-type-list">${typeRows||'<div class="amr-empty">ไม่มีข้อมูล</div>'}</div></div>
         <div class="amr-card"><div class="amr-card-head"><b>Top Problem Stations</b><span>Top 10</span></div><div class="table-wrap"><table class="amr-table"><thead><tr><th>#</th><th>Site ID</th><th>Station</th><th>Events</th></tr></thead><tbody>${topRows||'<tr><td colspan="4" class="amr-empty">ไม่มีข้อมูล</td></tr>'}</tbody></table></div></div>
       </div>
       <div class="amr-card amr-trend-card"><div class="amr-card-head"><b>Daily Alarm Trend</b><span>${trend.length} active days</span></div><div class="amr-trend">${trendBars}</div></div>
-      <div class="amr-card"><div class="amr-card-head"><b>Station Detail</b><span>${stationRows.length.toLocaleString()} stations with alarm</span></div><div class="table-wrap amr-detail-wrap"><table class="amr-table"><thead><tr><th>Site ID</th><th>Station</th><th>Events</th><th>Types</th><th>Notified</th><th>Auto</th><th>Unnotified</th><th>Last Alarm</th></tr></thead><tbody>${detailRows||'<tr><td colspan="8" class="amr-empty">ไม่มี Alarm</td></tr>'}</tbody></table></div></div>
+      <div class="amr-card"><div class="amr-card-head amr-station-head"><b>Station Detail</b><div class="amr-station-controls"><label for="amrStationFilter">สถานะ</label><select id="amrStationFilter" onchange="alarmMonthlyFilterStations(this.value)"><option value="all">ทั้งหมด</option><option value="alarm">มี Alarm</option><option value="none">ไม่มี Alarm</option><option value="incomplete">ตรวจสอบไม่ครบ</option></select><span id="amrStationVisible">${stationRows.length.toLocaleString()} / ${stationRows.length.toLocaleString()} สถานี</span></div></div>
+      ${!coverage.verified?'<div class="amr-coverage-notice">รายชื่อสถานีในกลุ่มยังไม่ครบ กรุณาอัปเดต Local Client เพื่อแสดงสถานีที่ไม่มี Alarm ทั้งหมด</div>':''}
+      ${coverage.incomplete?'<div class="amr-coverage-notice">ตรวจสอบไม่ครบ '+coverage.incomplete.toLocaleString()+' สถานี · ตัวเลข Alarm คือเหตุการณ์ที่อ่านได้จริง ไม่รวมข้อมูลที่ดึงไม่สำเร็จ</div>':''}
+      <div class="table-wrap amr-detail-wrap"><table class="amr-table"><thead><tr><th>Site ID</th><th>Station</th><th>Status</th><th>Events</th><th>Types</th><th>Notified</th><th>Auto</th><th>Unnotified</th><th>Last Alarm</th></tr></thead><tbody>${detailRows||'<tr><td colspan="9" class="amr-empty">ไม่มีรายชื่อสถานีที่ยืนยันได้</td></tr>'}</tbody></table></div></div>
       <div class="amr-foot">Source: AMS rp_tank_alarmremark_his · tt 00–12 · server-side date filter · deduplicated by event ID</div>
     </section>`;
 }
@@ -7795,14 +7913,15 @@ function exportAlarmMonthlyExcel(){
   const r=ALARM_MONTHLY_REPORT,s=r.summary||{}; if(!r.data?.length && !r.summary)return alert('ยังไม่มีข้อมูลรายงาน');
   if(typeof XLSX==='undefined')return alert('XLSX library ไม่พร้อมใช้งาน');
   const wb=XLSX.utils.book_new();
+  const rows=alarmMonthlyBuildStationRows(r), coverage=alarmMonthlyStationCounts(r,rows);
   const overview=[
     ['AMS Monthly Alarm Report'],['Customer',r.customerLabel],['AMS Account',r.customer],['Period',r.ym],['Generated',r.generated_at],[],
-    ['Metric','Value'],['Total Stations',s.total_stations||0],['Stations with Alarm',s.stations_with_alarm||0],['Stations No Alarm',s.stations_no_alarm||0],['Alarm Coverage %',s.alarm_coverage_pct||0],['Total Events',s.total_events||0],['Notified',s.remark_status?.notified||0],['Auto',s.remark_status?.auto||0],['Unnotified',s.remark_status?.unnotified||0]
+    ['Metric','Value'],['Total Stations',s.total_stations||0],['Stations with Alarm',s.stations_with_alarm||0],['Stations No Alarm',coverage.noAlarm===null?'Unverified roster':coverage.noAlarm],['Incomplete stations',coverage.incomplete],['Roster verified',coverage.verified?'Yes':'No'],['Alarm Coverage %',s.alarm_coverage_pct||0],['Total Events',s.total_events||0],['Notified',s.remark_status?.notified||0],['Auto',s.remark_status?.auto||0],['Unnotified',s.remark_status?.unnotified||0]
   ];
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(overview),'Summary');
-  const typeRows=(s.alarm_by_type||[]).map(x=>({Order:x.order,Group:x.group,'Alarm Type':x.name,AA:x.aa,NN:x.nn,Events:x.events,Stations:x.station_count}));
+  const typeRows=alarmMonthlyTypeRows(s).map(x=>({Order:x.order,Group:x.group,'Alarm Type':x.name,AA:x.aa,NN:x.nn,Events:x.events,Stations:x.station_count}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(typeRows.length?typeRows:[{'Alarm Type':'No data'}]),'Alarm Types');
-  const stationRows=alarmMonthlyBuildStationRows(r.data).map(z=>({'Site ID':z.sta_id,'Station Name':z.sta_name,Events:z.events,'Alarm Types':z.type_count,Notified:z.notified,Auto:z.auto,Unnotified:z.unnotified,'Last Alarm':z.last_alarm}));
+  const stationRows=rows.map(z=>({'Site ID':z.sta_id,'Station Name':z.sta_name,Status:z.status_label,Events:z.events,'Alarm Types':z.type_count,Notified:z.notified,Auto:z.auto,Unnotified:z.unnotified,'Last Alarm':z.last_alarm}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(stationRows.length?stationRows:[{'Site ID':'No data'}]),'Station Detail');
   const events=r.data.map(x=>({'Alarm Date':x.alarmdate,'Site ID':x.sta_id,'Station Name':x.sta_name,Tank:x.tanknum,'Tank Name':x.tankname,Product:x.product,Group:x.group,'Alarm Type':x.name,'Raw Alarm':x.alarmname_raw,AA:x.aa,NN:x.nn,'Remark Status':alarmMonthlyStatusText(x.remark_status),Remark:x.remark||'','Remark Date':x.remarkdate||'',UpdatedBy:x.updatedby||'',ID:x.id}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(events.length?events:[{'Alarm Date':'No data'}]),'Events');
@@ -7811,10 +7930,10 @@ function exportAlarmMonthlyExcel(){
 
 function printAlarmMonthlyReport(){
   const r=ALARM_MONTHLY_REPORT,s=r.summary||{}; if(!r.summary)return alert('ยังไม่มีข้อมูลรายงาน');
-  const stationRows=alarmMonthlyBuildStationRows(r.data); const types=s.alarm_by_type||[]; const top=(s.top_stations||[]).slice(0,10); const trend=s.daily_trend||[];
+  const stationRows=alarmMonthlyBuildStationRows(r); const coverage=alarmMonthlyStationCounts(r,stationRows); const types=alarmMonthlyTypeRows(s); const top=(s.top_stations||[]).slice(0,10); const trend=s.daily_trend||[];
   const q=alarmMonthlyEsc;
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>AMS Monthly Alarm Report ${q(r.ym)}</title><style>
-  @page{size:A4 landscape;margin:10mm}body{font-family:Arial,'Tahoma',sans-serif;color:#17243a;margin:0;font-size:10px}h1{font-size:20px;margin:0}.sub{color:#66748a;margin:4px 0 12px}.k{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:10px 0}.k div{border:1px solid #dce2eb;border-radius:7px;padding:7px}.k span{display:block;color:#718094;font-size:8px}.k b{font-size:18px}h2{font-size:12px;margin:13px 0 6px;border-bottom:2px solid #3157d5;padding-bottom:4px}table{border-collapse:collapse;width:100%;font-size:8px}th,td{border:1px solid #ccd4df;padding:4px;text-align:left}th{background:#17243a;color:#fff}.num{text-align:right}.foot{margin-top:8px;color:#7d899b;font-size:7px}
+  @page{size:A4 landscape;margin:10mm}body{font-family:Arial,'Tahoma',sans-serif;color:#17243a;margin:0;font-size:10px}h1{font-size:20px;margin:0}.sub{color:#66748a;margin:4px 0 12px}.k{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:10px 0}.k div{border:1px solid #dce2eb;border-radius:7px;padding:7px}.k span{display:block;color:#718094;font-size:8px}.k b{font-size:18px}h2{font-size:12px;margin:13px 0 6px;border-bottom:2px solid #3157d5;padding-bottom:4px}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #ccd4df;padding:4px;text-align:left}th{background:#17243a;color:#fff}.num{text-align:right}.foot{margin-top:8px;color:#7d899b;font-size:7px}
   
 </style>
 <style>
@@ -7871,7 +7990,7 @@ function printAlarmMonthlyReport(){
   <h2>Alarm Summary by Type</h2><table><thead><tr><th>Alarm Type</th><th>Group</th><th>AA/NN</th><th>Events</th><th>Stations</th></tr></thead><tbody>${types.map(x=>`<tr><td>${q(x.name)}</td><td>${q(x.group)}</td><td>${q(x.aa)}/${q(x.nn)}</td><td class="num">${x.events}</td><td class="num">${x.station_count}</td></tr>`).join('')}</tbody></table>
   <h2>Top Problem Stations</h2><table><thead><tr><th>#</th><th>Site ID</th><th>Station</th><th>Events</th></tr></thead><tbody>${top.map((x,i)=>`<tr><td>${i+1}</td><td>${q(x.sta_id)}</td><td>${q(x.sta_name)}</td><td class="num">${x.events}</td></tr>`).join('')}</tbody></table>
   <h2>Daily Trend</h2><table><thead><tr><th>Date</th><th>Events</th></tr></thead><tbody>${trend.map(x=>`<tr><td>${q(x.date)}</td><td class="num">${x.events}</td></tr>`).join('')}</tbody></table>
-  <h2>Station Detail</h2><table><thead><tr><th>Site ID</th><th>Station</th><th>Events</th><th>Types</th><th>Notified</th><th>Auto</th><th>Unnotified</th><th>Last Alarm</th></tr></thead><tbody>${stationRows.map(z=>`<tr><td>${q(z.sta_id)}</td><td>${q(z.sta_name)}</td><td class="num">${z.events}</td><td class="num">${z.type_count}</td><td class="num">${z.notified}</td><td class="num">${z.auto}</td><td class="num">${z.unnotified}</td><td>${q(z.last_alarm)}</td></tr>`).join('')}</tbody></table><div class="foot">Source: AMS rp_tank_alarmremark_his · tt 00–12 · server-side date filter · deduplicated by event ID</div></body></html>`;
+  <h2>Station Detail</h2><div class="sub">No Alarm: ${coverage.noAlarm===null?'Unverified roster':coverage.noAlarm} · Incomplete: ${coverage.incomplete} ${coverage.verified?'':'· Update Local Client for full station roster'}</div><table><thead><tr><th>Site ID</th><th>Station</th><th>Status</th><th>Events</th><th>Types</th><th>Notified</th><th>Auto</th><th>Unnotified</th><th>Last Alarm</th></tr></thead><tbody>${stationRows.map(z=>`<tr><td>${q(z.sta_id)}</td><td>${q(z.sta_name)}</td><td>${q(z.status_label)}</td><td class="num">${z.events}</td><td class="num">${z.type_count}</td><td class="num">${z.notified}</td><td class="num">${z.auto}</td><td class="num">${z.unnotified}</td><td>${q(z.last_alarm)}</td></tr>`).join('')}</tbody></table><div class="foot">Source: AMS rp_tank_alarmremark_his · tt 00–12 · server-side date filter · deduplicated by event ID</div></body></html>`;
   const w=window.open('','_blank'); if(!w)return alert('Browser บล็อก Pop-up กรุณาอนุญาต Pop-up ก่อน'); w.document.write(html); w.document.close(); setTimeout(()=>{w.focus();w.print();},350);
 }
 
